@@ -23,7 +23,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Collect Double Doubles
-        run: python test_dd_store.py
+        run: python test_cdn_source.py
 
       - name: Save historical database
         run: |
