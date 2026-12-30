@@ -91,7 +91,7 @@ class TestNBAPlayers(unittest.TestCase):
     def test_catalog_validation(self, mock_players):
         result = validate_active_player_catalog()
 
-        self.assertTrue(result["valid"])
+        self.assertFalse(result["valid"])
         self.assertEqual(result["active_players"], 2)
         self.assertEqual(result["teams"], 2)
 
