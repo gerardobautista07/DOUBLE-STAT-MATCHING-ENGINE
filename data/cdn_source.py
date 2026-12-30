@@ -1,3 +1,4 @@
+
 from nba_api.live.nba.endpoints import boxscore
 
 
@@ -6,8 +7,14 @@ class CDNDataSourceError(Exception):
 
 
 def fetch_game_double_doubles(game_id: str) -> list:
-    if not isinstance(game_id, str) or len(game_id) != 10 or not game_id.isdigit():
-        raise CDNDataSourceError("GAME_ID debe tener 10 dígitos.")
+    if (
+        not isinstance(game_id, str)
+        or len(game_id) != 10
+        or not game_id.isdigit()
+    ):
+        raise CDNDataSourceError(
+            "GAME_ID debe tener 10 dígitos."
+        )
 
     try:
         response = boxscore.BoxScore(game_id)
@@ -31,6 +38,9 @@ def fetch_game_double_doubles(game_id: str) -> list:
     ):
         team = game.get(team_key, {})
         opponent = game.get(opponent_key, {})
+
+        team_id = team.get("teamId")
+        opponent_id = opponent.get("teamId")
 
         for player in team.get("players", []):
             if not player.get("played"):
@@ -58,14 +68,30 @@ def fetch_game_double_doubles(game_id: str) -> list:
             results.append({
                 "game_id": game_id,
                 "game_date": game.get("gameEt", "")[:10],
+
                 "player_id": int(player["personId"]),
                 "player_name": player.get("name", ""),
+
+                "team_id": int(team_id) if team_id else None,
+                "team_name": team.get("teamName", ""),
+                "team_tricode": team.get("teamTricode", ""),
                 "team": team.get("teamTricode", ""),
+
+                "opponent_id": (
+                    int(opponent_id) if opponent_id else None
+                ),
+                "opponent_name": opponent.get("teamName", ""),
+                "opponent_tricode": opponent.get(
+                    "teamTricode", ""
+                ),
                 "opponent": opponent.get("teamTricode", ""),
+
                 "location": location,
+
                 "dd": 1,
                 "dd_categories": dd_categories,
                 "statistics": categories,
+
                 "source": "NBA CDN",
             })
 
