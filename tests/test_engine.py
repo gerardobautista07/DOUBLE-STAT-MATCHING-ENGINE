@@ -85,6 +85,22 @@ class TestDDEngine(unittest.TestCase):
             118
         )
 
+    def test_nba_source_accepts_valid_record(self):
+        from data.nba_source import load_nba_record
+
+        result = load_nba_record(self.player)
+
+        self.assertEqual(result["career_dd"], 117)
+
+    def test_nba_source_rejects_invalid_record(self):
+        from data.nba_source import load_nba_record, NBADataSourceError
+
+        player = self.player.copy()
+        player["career_dd"] = -1
+
+        with self.assertRaises(NBADataSourceError):
+            load_nba_record(player)
+
 
 if __name__ == "__main__":
     unittest.main()
