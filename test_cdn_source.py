@@ -1,21 +1,20 @@
 
-from nba_api.stats.endpoints import leaguegamefinder
+from nba_api.live.nba.endpoints import boxscore
 
 
 def main():
-    print("PROBANDO CONSULTA HISTÓRICA NBA")
+    game_id = "0021701224"
+
+    print("PROBANDO BOX SCORE HISTÓRICO")
+    print("GAME ID:", game_id)
 
     try:
-        finder = leaguegamefinder.LeagueGameFinder(
-            season_nullable="2025-26",
-            league_id_nullable="00",
-            timeout=60,
-        )
+        response = boxscore.BoxScore(game_id)
+        game = response.game.get_dict()
 
-        games = finder.get_data_frames()[0]
-
-        print("PARTIDOS ENCONTRADOS:", len(games))
-        print(games.head(10).to_string(index=False))
+        print("PARTIDO:", game.get("gameId"))
+        print("FECHA:", game.get("gameEt"))
+        print("ESTADO:", game.get("gameStatusText"))
 
     except Exception as error:
         print("ERROR:", error)
