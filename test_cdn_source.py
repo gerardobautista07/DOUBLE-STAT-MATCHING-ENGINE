@@ -1,5 +1,6 @@
 
 from data.cdn_source import fetch_game_double_doubles
+from data.dd_store import upsert_records
 
 
 def main():
@@ -8,31 +9,27 @@ def main():
     results = fetch_game_double_doubles(game_id)
 
     print("GAME:", game_id)
-    print("TOTAL DOUBLE DOUBLES:", len(results))
+    print("DETECTED DOUBLE DOUBLES:", len(results))
 
     for record in results:
-        print("\n------------------------------")
-        print("PLAYER:", record["player_name"])
-        print("PLAYER ID:", record["player_id"])
-
         print(
-            "TEAM:",
-            record["team_name"],
+            record["player_name"],
+            "|",
             record["team_tricode"],
-            record["team_id"],
-        )
-
-        print(
-            "OPPONENT:",
-            record["opponent_name"],
+            "|",
             record["opponent_tricode"],
-            record["opponent_id"],
+            "|",
+            record["location"],
+            "|",
+            record["dd_categories"],
         )
 
-        print("LOCATION:", record["location"])
-        print("DD CATEGORIES:", record["dd_categories"])
-        print("STATISTICS:", record["statistics"])
-        print("SOURCE:", record["source"])
+    summary = upsert_records(results)
+
+    print("\nHISTORICAL DATABASE")
+    print("TOTAL RECORDS:", summary["total_records"])
+    print("INSERTED:", summary["inserted"])
+    print("UPDATED:", summary["updated"])
 
 
 if __name__ == "__main__":
