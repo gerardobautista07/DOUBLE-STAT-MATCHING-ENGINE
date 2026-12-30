@@ -37,7 +37,15 @@ jobs:
       - name: ESPN parser fixture tests
         run: python test_espn_player_history.py --self-test
       - name: ESPN live historical pilot
-        run: python -u test_espn_player_history.py
+        run: python -u test_espn_player_history.py --output-dir "$RUNNER_TEMP/dd-history-pilot"
+      - name: Upload historical audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-history-pilot-audit
+          path: ${{ runner.temp }}/dd-history-pilot/*.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Audit full active roster inventory
         if: ${{ !cancelled() }}
         run: python -u -m data.nba_players

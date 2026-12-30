@@ -1,9 +1,10 @@
-"""Prueba piloto de historial individual ESPN. No escribe archivos ni usa NBA Stats."""
+"""Prueba piloto ESPN. Exporta auditoría solo si se solicita; no usa NBA Stats."""
 
 import argparse
 from collections import Counter
 from datetime import date, datetime, timedelta
 import json
+from pathlib import Path
 import re
 import time
 import unittest
@@ -464,7 +465,96 @@ def historical_cleveland_schedule():
     return collect_regular_scoreboard("5", 2018, start, end, 82, fetch_page, window_days=1)
 
 
-def repair_lebron_2018(records):
+
+def context_key(row):
+    """Clave de comparación diagnóstica; no modifica ni fusiona IDs."""
+    return (row["game_date"], row["opponent_id"], row["location"], row["season_type"])
+
+
+def audit_rebuilt_history(original, rebuilt):
+    """Compara gamelog con Box Score, sin usar coincidencias para inventar registros."""
+    log_index = {row["event_id"]: row for row in original}
+    box_index = {row["event_id"]: row for row in rebuilt}
+    if len(log_index) != len(original) or len(box_index) != len(rebuilt):
+        raise ValueError("IDs duplicados en comparación.")
+    context_index = {}
+    for row in rebuilt:
+        context_index.setdefault(context_key(row), []).append(row)
+    matched_boxes = set()
+    issues = []
+    exact = 0
+    context_only = 0
+    for row in original:
+        event_id = row["event_id"]
+        candidate = box_index.get(event_id)
+        if candidate is not None:
+            if context_key(row) != context_key(candidate):
+                issues.append({"kind": "ID_CONTEXT_CONFLICT", "gamelog": row, "boxscore": candidate})
+                continue
+            match_kind = "EXACT_ID"
+        else:
+            candidates = context_index.get(context_key(row), [])
+            if len(candidates) != 1:
+                issues.append({"kind": "UNMATCHED_GAMELOG", "gamelog": row})
+                continue
+            candidate = candidates[0]
+            match_kind = "CONTEXT_ONLY"
+        if candidate["event_id"] in matched_boxes:
+            issues.append({"kind": "MULTIPLE_GAMELOG_ROWS", "gamelog": row, "boxscore": candidate})
+            continue
+        matched_boxes.add(candidate["event_id"])
+        if match_kind == "EXACT_ID":
+            exact += 1
+        else:
+            context_only += 1
+            issues.append({"kind": "DIFFERENT_EVENT_ID", "gamelog": row, "boxscore": candidate})
+        if row["dd"] != candidate["dd"]:
+            issues.append({"kind": "DD_CONFLICT", "gamelog": row, "boxscore": candidate})
+    box_only = [row for row in rebuilt if row["event_id"] not in matched_boxes]
+    return {"gamelog_games": len(original), "boxscore_games": len(rebuilt),
+            "exact_id_and_context": exact, "context_only": context_only,
+            "boxscore_only": box_only, "issues": issues}
+
+
+def rebuild_regular_from_boxscores(schedule, athlete_id, season_end, fetch_summary):
+    """Reconstruye la temporada sin depender del gamelog individual.
+
+    Exclusivo de un jugador con participación acreditada en todos los partidos
+    del calendario. Un DNP o dato faltante es error, jamás DD=0 supuesto.
+    """
+    ordered = sorted(schedule.values(), key=lambda row: (row["game_date"], row["event_id"]))
+    if len({row["game_date"] for row in ordered}) != len(ordered):
+        raise ValueError("Más de un encuentro del equipo en la misma fecha: revisión necesaria.")
+    rows = []
+    errors = []
+    for index, context in enumerate(ordered, 1):
+        event_id = context["event_id"]
+        try:
+            row = recover_boxscore(fetch_summary(event_id), context, athlete_id, season_end)
+            rows.append(row)
+            print(f"BOX {index}/{len(ordered)}: {event_id} | {row['game_date']} | "
+                  f"rival={row['opponent']} | {row['location']} | DD={row['dd']}", flush=True)
+        except (ValueError, KeyError, TypeError, HTTPError) as error:
+            # Un 429/5xx no se debe convertir en cientos de intentos.
+            if isinstance(error, HTTPError) and error.code not in (400, 404, 422):
+                raise
+            errors.append({"event_id": event_id, "game_date": context["game_date"], "error": str(error)})
+            print(f"BOX ERROR {index}/{len(ordered)}: {event_id}: {error}", flush=True)
+    return rows, errors
+
+
+def write_pilot_json(directory, filename, payload):
+    """Artefacto de auditoría explícito; nunca modifica datos del repositorio."""
+    if directory is None:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / filename
+    temporary = destination.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(destination)
+
+
+def repair_lebron_2018(records, output_dir=None):
     # Caso piloto documentado: 82 partidos con Cleveland, único equipo esa temporada.
     # No se hardcodean IDs de partidos ni resultados.
     team_id = "5"
@@ -479,8 +569,41 @@ def repair_lebron_2018(records):
     def fetch_summary(event_id):
         time.sleep(0.6)
         return fetch_json(f"{SITE_BASE}/summary", {"event": event_id})
-    result, recovered = reconcile_full_team_season(records, schedule, "1966", 2018, fetch_summary)
-    print(f"RECUPERACIÓN: {len(recovered)} partidos, {sum(row['dd'] for row in recovered)} DD")
+    print(f"CALENDARIO CLEVELAND VERIFICADO: {len(schedule)} eventos únicos.", flush=True)
+    write_pilot_json(output_dir, "cleveland-2018-schedule.json", list(schedule.values()))
+    regular = [row for row in records if row["season_type"] == "REGULAR"]
+    rebuilt, errors = rebuild_regular_from_boxscores(schedule, "1966", 2018, fetch_summary)
+    audit = audit_rebuilt_history(regular, rebuilt)
+    write_pilot_json(output_dir, "lebron-2018-audit.json", {
+        "expected_games": 82, "schedule_games": len(schedule), "verified_boxscores": len(rebuilt),
+        "errors": errors, "comparison": audit,
+    })
+    print(f"RECONSTRUCCION BOX SCORE: {len(rebuilt)}/82, errores={len(errors)}", flush=True)
+    print(f"COMPARACION: gamelog={len(regular)}, ID+contexto={audit['exact_id_and_context']}, "
+          f"contexto sin ID igual={audit['context_only']}, sin equivalente={len(audit['boxscore_only'])}, "
+          f"discrepancias={len(audit['issues'])}", flush=True)
+    for row in audit["boxscore_only"]:
+        print(f"BOX SIN EQUIVALENTE: {row['event_id']} | {row['game_date']} | "
+              f"{row['opponent']} | {row['location']} | DD={row['dd']}", flush=True)
+    for issue in audit["issues"]:
+        log = issue["gamelog"]
+        box = issue.get("boxscore") or {}
+        print(f"DISCREPANCIA {issue['kind']}: log={log['event_id']} {log['game_date']} "
+              f"vs box={box.get('event_id')} {box.get('game_date')}", flush=True)
+    if errors or len(rebuilt) != 82:
+        raise ValueError("Reconstrucción de temporada incompleta; no se exportan totales.")
+    # Los Box Scores son la fuente de los 82 registros; los IDs del gamelog no se copian.
+    # La comparación es diagnóstica, no una declaración de equivalencia de identificadores.
+    write_pilot_json(output_dir, "lebron-2018-regular-verified.json", {
+        "espn_player_id": "1966", "season_end": 2018, "season_type": "REGULAR",
+        "cutoff": CUTOFF.isoformat(), "expected_games": 82,
+        "reference": EXPECTED_GAMES[("1966", 2018)]["REGULAR"][1],
+        "definition": "PTS_REB_AST_2_OF_3", "records": rebuilt,
+    })
+    others = [row for row in records if row["season_type"] != "REGULAR"]
+    result = sorted([*rebuilt, *others], key=lambda row: (row["game_date"], row["event_id"]))
+    if len({row["event_id"] for row in result}) != len(result):
+        raise ValueError("Solapamiento de IDs entre regular y playoffs.")
     return result
 
 
@@ -509,7 +632,7 @@ def check_reference_boxscore(history):
     print(f"CRUCE CDN + ESPN BOX SCORE + GAME LOG: OK ({REFERENCE_EVENT})")
 
 
-def run_pilot():
+def run_pilot(output_dir=None):
     errors = []
     for name, athlete_id, season_end in CASES:
         print(f"\n=== {name} | ESPN ID {athlete_id} | {season_end - 1}-{season_end} ===", flush=True)
@@ -521,7 +644,7 @@ def run_pilot():
             ])
             records, skipped = parse_history(data, season_end)
             if athlete_id == "1966" and season_end == 2018:
-                records = repair_lebron_2018(records)
+                records = repair_lebron_2018(records, output_dir)
             print("Primer partido recuperado:", records[0]["game_date"])
             print("Ultimo partido recuperado:", records[-1]["game_date"])
             for competition in ("REGULAR", "PLAYOFFS"):
@@ -660,6 +783,52 @@ class RecoveryTests(unittest.TestCase):
             ]},
         }
 
+
+    def test_rebuild_uses_every_boxscore_even_when_gamelog_disagrees(self):
+        schedule = self.schedule()
+        fetched = []
+        def fetch(event_id):
+            fetched.append(event_id)
+            return self.summary(event_id, int(event_id != "b"))
+        rebuilt, errors = rebuild_regular_from_boxscores(schedule, "1966", 2018, fetch)
+        self.assertEqual(fetched, ["a", "b", "c"])
+        self.assertEqual(errors, [])
+        self.assertEqual([row["dd"] for row in rebuilt], [1, 0, 1])
+        original = [{**schedule["a"], "dd": 1},
+                    {**schedule["b"], "event_id": "old-b", "dd": 1}]
+        audit = audit_rebuilt_history(original, rebuilt)
+        self.assertEqual(audit["exact_id_and_context"], 1)
+        self.assertEqual(audit["context_only"], 1)
+        self.assertEqual([row["event_id"] for row in audit["boxscore_only"]], ["c"])
+        self.assertEqual([issue["kind"] for issue in audit["issues"]],
+                         ["DIFFERENT_EVENT_ID", "DD_CONFLICT"])
+        self.assertEqual(rebuilt[1]["event_id"], "b")
+        self.assertEqual(rebuilt[1]["dd"], 0)
+
+    def test_rebuild_reports_incomplete_not_zero(self):
+        def fetch(event_id):
+            summary = self.summary(event_id)
+            if event_id == "b":
+                summary["boxscore"]["players"][0]["statistics"][0]["athletes"] = []
+            return summary
+        rows, errors = rebuild_regular_from_boxscores(self.schedule(), "1966", 2018, fetch)
+        self.assertEqual([row["event_id"] for row in rows], ["a", "c"])
+        self.assertEqual([error["event_id"] for error in errors], ["b"])
+
+    def test_audit_does_not_match_wrong_context_same_id(self):
+        rebuilt, _ = rebuild_regular_from_boxscores(self.schedule(), "1966", 2018, self.summary)
+        original = [{**rebuilt[0], "location": "AWAY"}]
+        audit = audit_rebuilt_history(original, rebuilt)
+        self.assertEqual(audit["exact_id_and_context"], 0)
+        self.assertEqual(len(audit["boxscore_only"]), 3)
+        self.assertEqual(audit["issues"][0]["kind"], "ID_CONTEXT_CONFLICT")
+
+    def test_rebuild_rejects_duplicate_date(self):
+        schedule = self.schedule()
+        schedule["b"]["game_date"] = schedule["a"]["game_date"]
+        with self.assertRaisesRegex(ValueError, "misma fecha"):
+            rebuild_regular_from_boxscores(schedule, "1966", 2018, self.summary)
+
     def test_recovers_dd_and_no_dd_with_provenance(self):
         schedule = self.schedule()
         rows, recovered = reconcile_full_team_season(
@@ -764,8 +933,9 @@ class RecoveryTests(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--output-dir", type=Path, help="Directorio temporal de auditoría")
     args = parser.parse_args()
     if args.self_test:
         unittest.main(argv=["test_espn_player_history.py"], verbosity=2)
     else:
-        raise SystemExit(run_pilot())
+        raise SystemExit(run_pilot(args.output_dir))
