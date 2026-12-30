@@ -72,6 +72,19 @@ class TestDDEngine(unittest.TestCase):
         self.assertIsNone(result["Latin"])
         self.assertIsNone(result["Sumerian"])
 
+    def test_matching_engine(self):
+        from engine.matching import match_player
+
+        result = match_player(self.player)
+
+        self.assertEqual(result["player_name"], "Test Player")
+        self.assertEqual(len(result["milestones"]), 5)
+        self.assertIsInstance(result["matches"], list)
+        self.assertEqual(
+            result["double_double_gematria"]["Ordinal"],
+            118
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
