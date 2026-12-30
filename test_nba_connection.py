@@ -1,187 +1,321 @@
 
 from nba_api.live.nba.endpoints import boxscore
-from nba_api.stats.endpoints import playergamelogs
 
-import pandas as pd
+import requests
 
 
 GAME_ID = "0022600462"
-SEASON = "2026-27"
-SEASON_TYPE = "Regular Season"
-REQUEST_TIMEOUT = 60
+
+ESPN_BASE_URL = (
+    "https://site.api.espn.com/apis/site/v2/"
+    "sports/basketball/nba"
+)
+
+REQUEST_TIMEOUT = 30
+
+HISTORICAL_DATES = (
+    "20031029",
+    "20161025",
+    "20201222",
+    "20241022",
+    "20261229",
+)
 
 
-def extract_dataframe(response, attribute_name):
-    frame = getattr(response, attribute_name, None)
-
-    if isinstance(frame, pd.DataFrame):
-        return frame
-
-    if frame is not None and hasattr(frame, "get_data_frame"):
-        result = frame.get_data_frame()
-
-        if isinstance(result, pd.DataFrame):
-            return result
-
-    raise RuntimeError(
-        f"No se pudo extraer el DataFrame: {attribute_name}"
+def fetch_espn_json(endpoint, params=None):
+    response = requests.get(
+        f"{ESPN_BASE_URL}/{endpoint}",
+        params=params,
+        timeout=REQUEST_TIMEOUT,
     )
 
+    response.raise_for_status()
 
-def test_box_score():
-    print("Probando descarga de Box Score...")
+    data = response.json()
+
+    if not isinstance(data, dict):
+        raise RuntimeError("Respuesta ESPN invalida.")
+
+    return data
+
+
+def check_nba_cdn():
+    print("\n========== NBA CDN ==========")
     print("Game ID:", GAME_ID)
 
     response = boxscore.BoxScore(GAME_ID)
     game = response.game.get_dict()
 
-    print("\nBOX SCORE RECIBIDO")
+    if str(game.get("gameStatus")) != "3":
+        raise RuntimeError(
+            "El partido CDN no esta finalizado."
+        )
 
-    played_players = []
+    players = 0
+    double_doubles = 0
+    seen_ids = set()
 
     for team_key in ("homeTeam", "awayTeam"):
         team = game[team_key]
 
         print(
-            f"\n{team['teamName']} "
-            f"({team['teamTricode']})"
+            "\nEquipo:",
+            team["teamTricode"],
         )
 
         for player in team["players"]:
-            if not player.get("played"):
+            played = str(
+                player.get("played", "")
+            ).strip().lower()
+
+            if played not in ("1", "true"):
                 continue
 
-            player_id = player.get("personId")
+            player_id = int(player["personId"])
 
-            if not player_id:
+            if player_id in seen_ids:
                 raise RuntimeError(
-                    f"Jugador sin personId: {player.get('name')}"
+                    f"Jugador duplicado: {player_id}"
                 )
 
-            played_players.append({
-                "player_id": int(player_id),
-                "name": player["name"],
-                "team": team["teamTricode"],
-            })
+            seen_ids.add(player_id)
 
             stats = player["statistics"]
 
-            categories = {
-                "PTS": stats.get("points", 0),
-                "REB": stats.get("reboundsTotal", 0),
-                "AST": stats.get("assists", 0),
-                "STL": stats.get("steals", 0),
-                "BLK": stats.get("blocks", 0),
-            }
+            points = int(stats["points"])
+            rebounds = int(stats["reboundsTotal"])
+            assists = int(stats["assists"])
 
-            dd_categories = [
-                name
-                for name, value in categories.items()
-                if value >= 10
-            ]
+            dd = sum(
+                value >= 10
+                for value in (
+                    points,
+                    rebounds,
+                    assists,
+                )
+            ) >= 2
 
-            if len(dd_categories) >= 2:
+            players += 1
+
+            if dd:
+                double_doubles += 1
+
                 print(
-                    f"DOUBLE DOUBLE: {player['name']} "
-                    f"| {categories} "
-                    f"| Categorías: {dd_categories}"
+                    f"DD: {player['name']} "
+                    f"| NBA ID: {player_id}"
                 )
 
-    if not played_players:
+    if players == 0:
         raise RuntimeError(
-            "El Box Score no contiene jugadores participantes."
+            "No se recuperaron jugadores participantes."
         )
 
-    print(
-        f"\nJugadores participantes encontrados: "
-        f"{len(played_players)}"
+    print("\nFecha:", game.get("gameEt"))
+    print("Jugadores participantes:", players)
+    print("Double Doubles:", double_doubles)
+    print("Partidos sin DD:", players - double_doubles)
+    print("NBA CDN: OK")
+
+
+def check_espn_date(game_date):
+    print("\n========== ESPN ==========")
+    print("Fecha consultada:", game_date)
+
+    scoreboard = fetch_espn_json(
+        "scoreboard",
+        params={
+            "dates": game_date,
+            "limit": 100,
+        },
     )
 
-    return played_players
+    events = scoreboard.get("events", [])
 
+    print("Partidos encontrados:", len(events))
 
-def test_player_game_logs(player):
-    print("\nProbando NBA Stats PlayerGameLogs...")
-    print("Jugador:", player["name"])
-    print("Player ID:", player["player_id"])
-    print("Temporada:", SEASON)
-
-    response = playergamelogs.PlayerGameLogs(
-        player_id_nullable=str(player["player_id"]),
-        season_nullable=SEASON,
-        season_type_nullable=SEASON_TYPE,
-        timeout=REQUEST_TIMEOUT,
-    )
-
-    logs = extract_dataframe(
-        response,
-        "player_game_logs",
-    )
-
-    if logs.empty:
-        raise RuntimeError(
-            "PlayerGameLogs devolvió un historial vacío."
-        )
-
-    required_columns = {
-        "GAME_ID",
-        "GAME_DATE",
-        "MATCHUP",
-        "DD2",
-    }
-
-    missing = required_columns - set(logs.columns)
-
-    if missing:
-        raise RuntimeError(
-            f"Faltan columnas en PlayerGameLogs: "
-            f"{sorted(missing)}"
-        )
-
-    print("\nPLAYER GAME LOGS RECIBIDO")
-    print("Partidos recuperados:", len(logs))
-    print("Columnas DD2:", "DD2" in logs.columns)
-
-    matching_game = logs[
-        logs["GAME_ID"].astype(str) == GAME_ID
+    completed = [
+        event
+        for event in events
+        if event.get("status", {})
+        .get("type", {})
+        .get("completed") is True
     ]
 
-    if matching_game.empty:
+    print("Partidos finalizados:", len(completed))
+
+    if not completed:
         raise RuntimeError(
-            f"El partido {GAME_ID} no aparece en "
-            f"el historial de {player['name']}."
+            "No se encontraron partidos finalizados."
         )
 
-    row = matching_game.iloc[0]
+    event = completed[0]
+    event_id = str(event["id"])
 
-    print("\nPARTIDO VERIFICADO EN PLAYER GAME LOGS")
-    print("GAME_ID:", row["GAME_ID"])
-    print("GAME_DATE:", row["GAME_DATE"])
-    print("MATCHUP:", row["MATCHUP"])
-    print("DD2:", row["DD2"])
+    print("Partido de prueba:", event.get("name"))
+    print("ESPN Game ID:", event_id)
 
-    dd_value = int(row["DD2"])
+    summary = fetch_espn_json(
+        "summary",
+        params={"event": event_id},
+    )
 
-    if dd_value not in (0, 1):
+    box_score = summary.get("boxscore", {})
+    teams = box_score.get("players", [])
+
+    if len(teams) != 2:
         raise RuntimeError(
-            f"Valor DD2 inesperado: {dd_value}"
+            "Box Score ESPN incompleto."
         )
 
-    print("\nPlayerGameLogs comprobado correctamente.")
+    players = 0
+    double_doubles = 0
+    incomplete_rows = 0
+    seen_ids = set()
+
+    for team in teams:
+        team_data = team.get("team", {})
+
+        print(
+            "\nEquipo:",
+            team_data.get("displayName"),
+        )
+
+        for group in team.get("statistics", []):
+            labels = group.get("labels", [])
+
+            if not all(
+                field in labels
+                for field in ("PTS", "REB", "AST")
+            ):
+                continue
+
+            positions = {
+                field: labels.index(field)
+                for field in ("PTS", "REB", "AST")
+            }
+
+            for row in group.get("athletes", []):
+                if row.get("didNotPlay"):
+                    continue
+
+                athlete = row.get("athlete", {})
+                player_id = str(
+                    athlete.get("id") or ""
+                )
+
+                values = row.get("stats", [])
+
+                try:
+                    if not player_id:
+                        raise ValueError(
+                            "ID ausente"
+                        )
+
+                    stats = {
+                        field: int(values[position])
+                        for field, position
+                        in positions.items()
+                    }
+
+                    if any(
+                        value < 0
+                        for value in stats.values()
+                    ):
+                        raise ValueError(
+                            "Estadistica negativa"
+                        )
+
+                except (
+                    ValueError,
+                    TypeError,
+                    IndexError,
+                ):
+                    incomplete_rows += 1
+                    continue
+
+                if player_id in seen_ids:
+                    raise RuntimeError(
+                        f"Jugador ESPN duplicado: "
+                        f"{player_id}"
+                    )
+
+                seen_ids.add(player_id)
+
+                players += 1
+
+                dd = sum(
+                    value >= 10
+                    for value in stats.values()
+                ) >= 2
+
+                if dd:
+                    double_doubles += 1
+
+                    print(
+                        f"DD: "
+                        f"{athlete.get('displayName')} "
+                        f"| ESPN ID: {player_id}"
+                    )
+
+    print("\nRegistros validos:", players)
+    print("Double Doubles:", double_doubles)
+    print("Registros sin DD:", players - double_doubles)
+    print("Registros incompletos:", incomplete_rows)
+
+    if players == 0:
+        raise RuntimeError(
+            "No se recuperaron estadisticas individuales."
+        )
+
+    if incomplete_rows:
+        raise RuntimeError(
+            "El Box Score contiene registros incompletos."
+        )
+
+    print("ESPN:", game_date, "OK")
 
 
 def main():
+    print("DOUBLE STAT MATCHING ENGINE")
+    print("AUDITORIA DE FUENTES HISTORICAS")
+    print("Fuentes: NBA CDN + ESPN")
+
+    results = {}
+
     try:
-        players = test_box_score()
-
-        # Elegimos un jugador que participó en el partido.
-        test_player_game_logs(players[0])
-
-        print("\nPRUEBA COMPLETADA CORRECTAMENTE")
+        check_nba_cdn()
+        results["NBA CDN"] = "OK"
 
     except Exception as error:
-        print("\nERROR:", error)
+        results["NBA CDN"] = f"ERROR: {error}"
+
+    for game_date in HISTORICAL_DATES:
+        try:
+            check_espn_date(game_date)
+            results[f"ESPN {game_date}"] = "OK"
+
+        except Exception as error:
+            results[
+                f"ESPN {game_date}"
+            ] = f"ERROR: {error}"
+
+    print("\n========== RESULTADO FINAL ==========")
+
+    for source, result in results.items():
+        print(f"{source}: {result}")
+
+    if any(
+        result != "OK"
+        for result in results.values()
+    ):
+        print("\nCOBERTURA PILOTO NO CONFIRMADA")
         raise SystemExit(1)
+
+    print("\nPRUEBAS PILOTO COMPLETADAS")
+    print(
+        "La cobertura completa de carrera "
+        "requiere validacion adicional."
+    )
 
 
 if __name__ == "__main__":
