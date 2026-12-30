@@ -4,13 +4,12 @@ from nba_api.live.nba.endpoints import scoreboard
 def main():
     print("Probando calendario NBA...")
 
-    response = scoreboard.ScoreBoard(
-        game_date="12/29/2026"
-    )
+    response = scoreboard.ScoreBoard()
 
     games = response.games.get_dict()
 
-    print(f"Partidos encontrados: {len(games)}")
+    print("Fecha del calendario:", response.score_board_date)
+    print("Partidos encontrados:", len(games))
 
     for game in games:
         print(
