@@ -406,13 +406,18 @@ def collect_regular_scoreboard(team_id, season_end, start, end, expected_count, 
             raise ValueError(f"Marcador incompleto o saturado: {current} a {last}")
         for event in events:
             event_id = str(event.get("id") or "")
-            event_day = game_date_et(event.get("date"))
-            if not current <= event_day <= last:
-                raise ValueError(f"Marcador devolvió fecha ajena al rango: {event_id} {event_day}")
             year, kind = season_identity(event.get("season"))
             if year != str(season_end) or not kind:
                 raise ValueError(f"Marcador sin temporada correcta: {event_id}")
             if kind != "2":
+                continue
+            timestamp = event.get("date")
+            event_day = game_date_et(timestamp)
+            # ESPN puede agrupar por fecha UTC, mientras el proyecto usa Eastern.
+            utc_day = date.fromisoformat(timestamp[:10])
+            if not (current <= event_day <= last or current <= utc_day <= last):
+                raise ValueError(f"Marcador devolvió fecha ajena al rango: {event_id} {event_day}; consulta={current}..{last}; timestamp={timestamp}")
+            if not start <= event_day <= end:
                 continue
             competitions = event.get("competitions", [])
             if len(competitions) != 1:
@@ -422,13 +427,15 @@ def collect_regular_scoreboard(team_id, season_end, start, end, expected_count, 
                    for entry in competition.get("competitors", [])}
             if team_id not in ids:
                 continue
-            if not event_id or event_id in schedule:
-                raise ValueError(f"Evento del equipo duplicado o sin ID: {event_id}")
+            if not event_id:
+                raise ValueError("Evento del equipo sin ID.")
             competition.setdefault("date", event.get("date"))
             competition.setdefault("status", event.get("status"))
             context = event_context(event_id, competition, team_id)
             if context["game_date"] != event_day.isoformat():
                 raise ValueError(f"Fechas contradictorias: {event_id}")
+            if event_id in schedule and schedule[event_id] != context:
+                raise ValueError(f"Evento duplicado con contexto distinto: {event_id}")
             schedule[event_id] = context
         current = last + timedelta(days=1)
     if len(schedule) != expected_count:
@@ -437,15 +444,15 @@ def collect_regular_scoreboard(team_id, season_end, start, end, expected_count, 
 
 
 def historical_cleveland_schedule():
-    # Ventana amplia del calendario regular 2017-18 (octubre a abril).
-    # Los encuentros de playoffs quedan excluidos por metadatos, no por su fecha.
+    # Ventana oficial NBA: https://www.nba.com/news/nba-2017-18-game-broadcast-schedules
+    # Los encuentros de otras competiciones quedan excluidos por metadatos.
     def fetch_page(start, end):
         time.sleep(0.6)
         dates = start.strftime("%Y%m%d")
         if end != start:
             dates += "-" + end.strftime("%Y%m%d")
         return fetch_json(f"{SITE_BASE}/scoreboard", {"dates": dates, "limit": 100})
-    start, end = date(2017, 10, 1), date(2018, 4, 30)
+    start, end = date(2017, 10, 17), date(2018, 4, 12)
     try:
         return collect_regular_scoreboard("5", 2018, start, end, 82, fetch_page)
     except HTTPError as error:
@@ -672,6 +679,14 @@ class RecoveryTests(unittest.TestCase):
             lambda start, end: {"events": self.events},
         )
         self.assertEqual(set(schedule), {"a", "b", "c"})
+
+    def test_scoreboard_utc_date_accepted(self):
+        schedule = collect_regular_scoreboard(
+            "5", 2018, date(2017, 10, 17), date(2017, 10, 18), 1,
+            lambda start, end: {"events": [self.events[0]]} if start.day == 18 else {"events": []},
+            window_days=1,
+        )
+        self.assertEqual(schedule["a"]["game_date"], "2017-10-17")
 
     def test_scoreboard_wrong_range(self):
         with self.assertRaisesRegex(ValueError, "fecha ajena"):
