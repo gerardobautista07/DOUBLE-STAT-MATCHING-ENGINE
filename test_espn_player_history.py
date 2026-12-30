@@ -2,11 +2,12 @@
 
 import argparse
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import json
 import re
 import time
 import unittest
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -392,14 +393,82 @@ def reconcile_full_team_season(history, schedule, athlete_id, season_end, fetch_
     return result, recovered
 
 
+
+def collect_regular_scoreboard(team_id, season_end, start, end, expected_count, fetch_page, window_days=7):
+    """Calendario alternativo por fechas; no acepta respuestas de otro año."""
+    schedule = {}
+    current = start
+    while current <= end:
+        last = min(end, current + timedelta(days=window_days - 1))
+        payload = fetch_page(current, last)
+        events = payload.get("events")
+        if not isinstance(events, list) or len(events) >= 100:
+            raise ValueError(f"Marcador incompleto o saturado: {current} a {last}")
+        for event in events:
+            event_id = str(event.get("id") or "")
+            event_day = game_date_et(event.get("date"))
+            if not current <= event_day <= last:
+                raise ValueError(f"Marcador devolvió fecha ajena al rango: {event_id} {event_day}")
+            year, kind = season_identity(event.get("season"))
+            if year != str(season_end) or not kind:
+                raise ValueError(f"Marcador sin temporada correcta: {event_id}")
+            if kind != "2":
+                continue
+            competitions = event.get("competitions", [])
+            if len(competitions) != 1:
+                raise ValueError(f"Evento sin competición única: {event_id}")
+            competition = dict(competitions[0])
+            ids = {str((entry.get("team") or {}).get("id") or entry.get("id") or "")
+                   for entry in competition.get("competitors", [])}
+            if team_id not in ids:
+                continue
+            if not event_id or event_id in schedule:
+                raise ValueError(f"Evento del equipo duplicado o sin ID: {event_id}")
+            competition.setdefault("date", event.get("date"))
+            competition.setdefault("status", event.get("status"))
+            context = event_context(event_id, competition, team_id)
+            if context["game_date"] != event_day.isoformat():
+                raise ValueError(f"Fechas contradictorias: {event_id}")
+            schedule[event_id] = context
+        current = last + timedelta(days=1)
+    if len(schedule) != expected_count:
+        raise ValueError(f"Calendario por marcador incompleto: {len(schedule)} != {expected_count}")
+    return schedule
+
+
+def historical_cleveland_schedule():
+    # Ventana amplia del calendario regular 2017-18 (octubre a abril).
+    # Los encuentros de playoffs quedan excluidos por metadatos, no por su fecha.
+    def fetch_page(start, end):
+        time.sleep(0.6)
+        dates = start.strftime("%Y%m%d")
+        if end != start:
+            dates += "-" + end.strftime("%Y%m%d")
+        return fetch_json(f"{SITE_BASE}/scoreboard", {"dates": dates, "limit": 100})
+    start, end = date(2017, 10, 1), date(2018, 4, 30)
+    try:
+        return collect_regular_scoreboard("5", 2018, start, end, 82, fetch_page)
+    except HTTPError as error:
+        if error.code not in (400, 404, 422):
+            raise
+        print(f"Rango semanal no admitido: HTTP {error.code}; se consultará por día.", flush=True)
+    except ValueError as error:
+        print(f"Rango semanal no conciliado: {error}; se consultará por día.", flush=True)
+    return collect_regular_scoreboard("5", 2018, start, end, 82, fetch_page, window_days=1)
+
+
 def repair_lebron_2018(records):
     # Caso piloto documentado: 82 partidos con Cleveland, único equipo esa temporada.
     # No se hardcodean IDs de partidos ni resultados.
     team_id = "5"
-    schedule = parse_regular_schedule(
-        fetch_json(f"{SITE_BASE}/teams/{team_id}/schedule", {"season": 2018, "seasontype": 2}),
-        team_id, 2018, CUTOFF, 82,
-    )
+    try:
+        schedule = parse_regular_schedule(
+            fetch_json(f"{SITE_BASE}/teams/{team_id}/schedule", {"season": 2018, "seasontype": 2}),
+            team_id, 2018, CUTOFF, 82,
+        )
+    except ValueError as error:
+        print(f"Calendario de equipo no conciliado: {error}; alternativa por fechas.", flush=True)
+        schedule = historical_cleveland_schedule()
     def fetch_summary(event_id):
         time.sleep(0.6)
         return fetch_json(f"{SITE_BASE}/summary", {"event": event_id})
@@ -596,6 +665,23 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(rows[1]["espn_player_id"], "1966")
         self.assertEqual(rows[1]["team_id"], "5")
         self.assertEqual(rows[1]["game_date"], "2017-10-19")
+
+    def test_scoreboard_calendar(self):
+        schedule = collect_regular_scoreboard(
+            "5", 2018, date(2017, 10, 17), date(2017, 10, 22), 3,
+            lambda start, end: {"events": self.events},
+        )
+        self.assertEqual(set(schedule), {"a", "b", "c"})
+
+    def test_scoreboard_wrong_range(self):
+        with self.assertRaisesRegex(ValueError, "fecha ajena"):
+            collect_regular_scoreboard("5", 2018, date(2017, 10, 1), date(2017, 10, 7), 3,
+                                       lambda start, end: {"events": self.events})
+
+    def test_scoreboard_missing_games(self):
+        with self.assertRaisesRegex(ValueError, "incompleto"):
+            collect_regular_scoreboard("5", 2018, date(2017, 10, 17), date(2017, 10, 22), 3,
+                                       lambda start, end: {"events": self.events[:2]})
 
     def test_schedule_type_separate(self):
         payload = {"team": self.team, "season": {"year": 2018}, "seasonType": {"id": "2"},
