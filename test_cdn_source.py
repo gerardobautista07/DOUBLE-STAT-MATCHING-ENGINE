@@ -1,26 +1,26 @@
-from data.cdn_source import fetch_game_double_doubles
-
-
-GAME_ID = "0022600462"
+from nba_api.live.nba.endpoints import scoreboard
 
 
 def main():
-    print("Probando recolector de Double Doubles...")
-    print(f"Game ID: {GAME_ID}")
+    print("Probando calendario NBA...")
 
-    results = fetch_game_double_doubles(GAME_ID)
+    response = scoreboard.ScoreBoard(
+        game_date="12/29/2026"
+    )
 
-    print(f"\nDouble Doubles encontrados: {len(results)}")
+    games = response.games.get_dict()
 
-    for player in results:
+    print(f"Partidos encontrados: {len(games)}")
+
+    for game in games:
         print(
-            f"{player['player_name']} | "
-            f"{player['team']} vs {player['opponent']} | "
-            f"{player['dd_categories']} | "
-            f"Jugador ID: {player['player_id']}"
+            game.get("gameId"),
+            game.get("awayTeam", {}).get("teamTricode"),
+            "@",
+            game.get("homeTeam", {}).get("teamTricode"),
         )
 
-    print("\nPRUEBA COMPLETADA")
+    print("PRUEBA COMPLETADA")
 
 
 if __name__ == "__main__":
