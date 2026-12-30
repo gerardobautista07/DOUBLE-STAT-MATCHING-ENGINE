@@ -190,8 +190,9 @@ def pending_players(db,cutoff,year,limit):
         WHERE i.snapshot_date=(SELECT MAX(snapshot_date) FROM active_inventory)
         AND i.espn_player_id IS NOT NULL
         AND NOT EXISTS(SELECT 1 FROM career_discovery_audit p WHERE p.espn_player_id=i.espn_player_id AND p.cutoff=? AND p.status='OPTIONS_FOUND')
-        ORDER BY EXISTS(SELECT 1 FROM gamelog_index_audit a WHERE a.espn_player_id=i.espn_player_id AND a.cutoff=? AND a.season_end=?),
-        i.candidate_key LIMIT ?""",(cutoff,cutoff,year,limit))]
+        ORDER BY EXISTS(SELECT 1 FROM career_discovery_audit d WHERE d.espn_player_id=i.espn_player_id AND d.cutoff=?),
+        EXISTS(SELECT 1 FROM gamelog_index_audit a WHERE a.espn_player_id=i.espn_player_id AND a.cutoff=? AND a.season_end=?),
+        i.candidate_key LIMIT ?""",(cutoff,cutoff,cutoff,year,limit))]
 
 
 def pending_seasons(db,cutoff,year,limit):
@@ -201,7 +202,8 @@ def pending_seasons(db,cutoff,year,limit):
           AND i.snapshot_date=(SELECT MAX(snapshot_date) FROM active_inventory))
         AND NOT EXISTS(SELECT 1 FROM gamelog_index_audit a WHERE a.espn_player_id=p.espn_player_id
           AND a.season_end=p.season_end AND a.cutoff=p.cutoff AND a.status!='SOURCE_ERROR')
-        ORDER BY p.season_end,p.espn_player_id LIMIT ?""",(cutoff,year,limit))]
+        ORDER BY EXISTS(SELECT 1 FROM gamelog_index_audit a WHERE a.espn_player_id=p.espn_player_id AND a.season_end=p.season_end AND a.cutoff=p.cutoff),
+        p.season_end,p.espn_player_id LIMIT ?""",(cutoff,year,limit))]
 
 
 def main():

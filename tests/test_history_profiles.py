@@ -59,4 +59,4 @@ class ProfileTests(unittest.TestCase):
     def test_unknown_option_stays_unverified(self):
         result=discover_player(self.db,"a",2027,self.cutoff,lambda a,y:{"filters":[]})
         self.assertEqual(result["status"],"SOURCE_ERROR")
-        self.assertEqual(pending_players(self.db,self.cutoff,2027,10),["a","b"])
+        self.assertEqual(pending_players(self.db,self.cutoff,2027,10),["b","a"])

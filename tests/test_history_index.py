@@ -91,3 +91,21 @@ class HistoryIndexTests(unittest.TestCase):
         calls.clear()
         hydrate_pending_events(self.db,2027,self.cutoff,fetch,2)
         self.assertEqual(calls,["no"])
+
+
+    def test_global_historical_queue(self):
+        self.index()
+        historical={**self.payload,"events":{"old":{"gameDate":"2020-10-11",
+                    "atVs":"vs","opponent":{"id":"2"}}},
+                    "seasonTypes":[{"displayName":"2019-20 Playoffs","categories":[
+                    {"events":[{"eventId":"old","stats":["10","10","0"]}]}]}]}
+        rows,skipped=parse_index(historical,2020,self.cutoff)
+        store_index(self.db,"a",2020,self.cutoff,rows,skipped)
+        calls=[]
+        def fetch(endpoint,params):
+            calls.append(params["event"])
+            return self.summary
+        from data.history_index import hydrate_pending_events
+        result=hydrate_pending_events(self.db,None,self.cutoff,fetch,2,before_season=2027)
+        self.assertEqual(calls,["old"])
+        self.assertEqual(result[0]["season_end"],2020)
