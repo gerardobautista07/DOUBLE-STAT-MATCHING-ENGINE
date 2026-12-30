@@ -1,0 +1,53 @@
+name: History Profiles Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - data/history_profiles.py
+      - tests/test_history_profiles.py
+      - .github/workflows/history-profiles-pilot.yml
+  workflow_dispatch:
+    inputs:
+      previous_run_id:
+        description: Previous run with SQLite artifact
+        required: false
+        default: '52850728723'
+      artifact_name:
+        description: Artifact name
+        required: false
+        default: dd-history-index
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: history-profiles-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Retrieve prior database
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || 'dd-history-index' }}
+          path: ${{ runner.temp }}/history
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_run_id || '52850728723' }}
+      - name: Recover public bios and discover seasons
+        run: |
+          python -u -m data.history_profiles --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/profiles-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 50 --history-limit 20 --sample 1966 --sample 4871145 --sample 5105462 --sample 4065654
+      - name: Upload checkpoint and coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dd-history-profiles
+          path: ${{ runner.temp }}/history/
+          retention-days: 14
+          if-no-files-found: warn
