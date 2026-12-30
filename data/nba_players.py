@@ -1,17 +1,56 @@
+import time
 
-from nba_api.stats.static import players
+from nba_api.stats.static import teams
+from nba_api.stats.endpoints import commonteamroster
 from engine.gematria import calculate_gematria
 
 
 DOUBLE_DOUBLE = "DOUBLE DOUBLE"
 
 
-def get_active_nba_players():
-    """Obtiene todos los jugadores activos incluidos en nba_api."""
-    active_players = players.get_active_players()
+def get_active_nba_players(season="2026-27"):
+    """Obtiene jugadores de los rosters NBA de la temporada indicada."""
+    active_players = []
+    nba_teams = teams.get_teams()
+
+    for team in nba_teams:
+        try:
+            response = commonteamroster.CommonTeamRoster(
+                team_id=team["id"],
+                season=season,
+                timeout=60,
+            )
+
+            roster = response.get_data_frames()[0]
+
+            for _, player in roster.iterrows():
+                full_name = str(player["PLAYER"]).strip()
+                name_parts = full_name.split()
+
+                active_players.append({
+                    "id": int(player["PLAYER_ID"]),
+                    "full_name": full_name,
+                    "first_name": name_parts[0],
+                    "last_name": " ".join(name_parts[1:]),
+                    "team_id": team["id"],
+                    "team_name": team["full_name"],
+                    "team_abbreviation": team["abbreviation"],
+                })
+
+            time.sleep(0.6)
+
+        except Exception as error:
+            raise RuntimeError(
+                f"No se pudo consultar el roster de {team['full_name']}: {error}"
+            ) from error
+
+    unique_players = {
+        player["id"]: player
+        for player in active_players
+    }
 
     return sorted(
-        active_players,
+        unique_players.values(),
         key=lambda player: player["full_name"].lower()
     )
 
@@ -46,6 +85,8 @@ def build_active_player_catalog():
             catalog.append({
                 "player_id": player["id"],
                 "player": full_name,
+                "team": player["team_name"],
+                "team_abbreviation": player["team_abbreviation"],
                 "expression": expression,
                 "type": expression_type,
                 "gematria": calculate_gematria(expression),
@@ -61,5 +102,14 @@ def validate_active_player_catalog():
     return {
         "active_players": len(active_players),
         "catalog_entries": len(catalog),
-        "valid": len(active_players) > 0 and len(catalog) > 0,
+        "teams": len({
+            player["team_id"] for player in active_players
+        }),
+        "valid": (
+            len(active_players) > 0
+            and len(catalog) > 0
+            and len({
+                player["team_id"] for player in active_players
+            }) == 30
+        ),
     }
