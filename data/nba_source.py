@@ -3,6 +3,8 @@ from datetime import date, datetime
 from collections import Counter
 import time
 
+import pandas as pd
+
 from data.validation import validate_player_record
 from nba_api.stats.endpoints import (
     playergamelogs,
@@ -63,27 +65,20 @@ def parse_game_date(value) -> date:
         except ValueError:
             pass
 
-    raise NBADataSourceError(
-        f"Fecha inválida: {value}"
-    )
+    raise NBADataSourceError(f"Fecha inválida: {value}")
 
 
 def _extract_dataframe(response, attribute_name):
     """
-    Acepta tanto el objeto NBA Stats como un DataFrame
-    directo, útil también para pruebas automatizadas.
+    Acepta un DataFrame directo o un objeto que exponga
+    get_data_frame().
     """
     frame = getattr(response, attribute_name, None)
-
-    if frame is None:
-        raise NBADataSourceError(
-            f"NBA Stats no devolvió {attribute_name}."
-        )
 
     if isinstance(frame, pd.DataFrame):
         return frame
 
-    if hasattr(frame, "get_data_frame"):
+    if frame is not None and hasattr(frame, "get_data_frame"):
         result = frame.get_data_frame()
 
         if isinstance(result, pd.DataFrame):
@@ -95,10 +90,6 @@ def _extract_dataframe(response, attribute_name):
 
 
 def fetch_player_bio(player_id: int) -> dict:
-    """
-    Obtiene la identidad y los datos biográficos oficiales
-    mediante CommonPlayerInfo de NBA Stats.
-    """
     try:
         response = commonplayerinfo.CommonPlayerInfo(
             player_id=int(player_id),
@@ -125,8 +116,6 @@ def fetch_player_bio(player_id: int) -> dict:
             f"el jugador {player_id}."
         )
 
-    row = frame.iloc[0]
-
     required = {
         "PERSON_ID",
         "DISPLAY_FIRST_LAST",
@@ -140,6 +129,8 @@ def fetch_player_bio(player_id: int) -> dict:
         raise NBADataSourceError(
             f"Faltan campos biográficos NBA: {sorted(missing)}"
         )
+
+    row = frame.iloc[0]
 
     try:
         official_id = int(row["PERSON_ID"])
@@ -188,7 +179,10 @@ def fetch_season_logs(player_id, season, season_type):
             timeout=REQUEST_TIMEOUT,
         )
 
-        return response.player_game_logs.get_data_frame()
+        return _extract_dataframe(
+            response,
+            "player_game_logs",
+        )
 
     except Exception as error:
         raise NBADataSourceError(
@@ -358,12 +352,8 @@ def fetch_player_dd_data(
                 all_games.append({
                     "game_id": str(row["GAME_ID"]),
                     "game_date": game_date.isoformat(),
-                    "weekday": WEEKDAYS[
-                        game_date.weekday()
-                    ],
-                    "day_of_year": (
-                        game_date.timetuple().tm_yday
-                    ),
+                    "weekday": WEEKDAYS[game_date.weekday()],
+                    "day_of_year": game_date.timetuple().tm_yday,
                     "season": season,
                     "season_type": competition,
                     "team": team,
@@ -398,22 +388,18 @@ def fetch_player_dd_data(
     )
 
     dd_games = [
-        game
-        for game in all_games
-        if game["dd"] == 1
+        game for game in all_games if game["dd"] == 1
     ]
 
     current_season = season_label(last_year)
 
     season_games = [
-        game
-        for game in all_games
+        game for game in all_games
         if game["season"] == current_season
     ]
 
     season_dd_games = [
-        game
-        for game in dd_games
+        game for game in dd_games
         if game["season"] == current_season
     ]
 
@@ -423,33 +409,21 @@ def fetch_player_dd_data(
     )
 
     opponent_games = [
-        game
-        for game in all_games
-        if opponent_code
-        and game["opponent"] == opponent_code
+        game for game in all_games
+        if opponent_code and game["opponent"] == opponent_code
     ]
 
     opponent_dd_games = [
-        game
-        for game in dd_games
-        if opponent_code
-        and game["opponent"] == opponent_code
+        game for game in dd_games
+        if opponent_code and game["opponent"] == opponent_code
     ]
 
-    last_dd = (
-        dd_games[-1]["game_date"]
-        if dd_games else None
-    )
-
-    first_dd = (
-        dd_games[0]["game_date"]
-        if dd_games else None
-    )
+    last_dd = dd_games[-1]["game_date"] if dd_games else None
+    first_dd = dd_games[0]["game_date"] if dd_games else None
 
     games_by_weekday = Counter(
         game["weekday"] for game in all_games
     )
-
     dd_by_weekday = Counter(
         game["weekday"] for game in dd_games
     )
@@ -457,7 +431,6 @@ def fetch_player_dd_data(
     games_by_season_type = Counter(
         game["season_type"] for game in all_games
     )
-
     dd_by_season_type = Counter(
         game["season_type"] for game in dd_games
     )
@@ -465,7 +438,6 @@ def fetch_player_dd_data(
     games_by_season = Counter(
         game["season"] for game in all_games
     )
-
     dd_by_season = Counter(
         game["season"] for game in dd_games
     )
@@ -474,7 +446,6 @@ def fetch_player_dd_data(
         parse_game_date(game["game_date"]).strftime("%B")
         for game in all_games
     )
-
     dd_by_month = Counter(
         parse_game_date(game["game_date"]).strftime("%B")
         for game in dd_games
@@ -483,7 +454,6 @@ def fetch_player_dd_data(
     games_by_team = Counter(
         game["team"] for game in all_games
     )
-
     dd_by_team = Counter(
         game["team"] for game in dd_games
     )
@@ -491,7 +461,6 @@ def fetch_player_dd_data(
     games_by_opponent = Counter(
         game["opponent"] for game in all_games
     )
-
     dd_by_opponent = Counter(
         game["opponent"] for game in dd_games
     )
@@ -500,78 +469,54 @@ def fetch_player_dd_data(
         "player_id": int(player_id),
         "as_of_date": reference.isoformat(),
         "debut_date": debut.isoformat(),
-
         "season_type": (
             requested_types[0]
             if len(requested_types) == 1
             else "Both"
         ),
-
         "season_types_included": requested_types,
         "current_season": current_season,
-
         "career_games": len(all_games),
         "career_dd": len(dd_games),
-
         "regular_season_games": (
             games_by_season_type.get("Regular Season", 0)
         ),
-
         "playoff_games": (
             games_by_season_type.get("Playoffs", 0)
         ),
-
         "season_games": len(season_games),
         "season_dd": len(season_dd_games),
-
         "home_games": sum(
-            game["location"] == "HOME"
-            for game in all_games
+            game["location"] == "HOME" for game in all_games
         ),
-
         "away_games": sum(
-            game["location"] == "AWAY"
-            for game in all_games
+            game["location"] == "AWAY" for game in all_games
         ),
-
         "home_dd": sum(
-            game["location"] == "HOME"
-            for game in dd_games
+            game["location"] == "HOME" for game in dd_games
         ),
-
         "away_dd": sum(
-            game["location"] == "AWAY"
-            for game in dd_games
+            game["location"] == "AWAY" for game in dd_games
         ),
-
         "opponent_games": len(opponent_games),
         "opponent_dd": len(opponent_dd_games),
-
         "games_by_weekday": dict(games_by_weekday),
         "dd_by_weekday": dict(dd_by_weekday),
-
         "games_by_season_type": dict(games_by_season_type),
         "dd_by_season_type": dict(dd_by_season_type),
-
         "games_by_season": dict(games_by_season),
         "dd_by_season": dict(dd_by_season),
-
         "games_by_month": dict(games_by_month),
         "dd_by_month": dict(dd_by_month),
-
         "games_by_team": dict(games_by_team),
         "dd_by_team": dict(dd_by_team),
-
         "games_by_opponent": dict(games_by_opponent),
         "dd_by_opponent": dict(dd_by_opponent),
-
         "last_dd_date": last_dd,
         "first_dd_date": first_dd,
-
         "games_checked": len(all_games),
         "game_history": all_games,
         "dd_history": dd_games,
-
         "next_opponent": opponent_code,
         "source": "NBA Stats",
     }
@@ -619,8 +564,7 @@ def fetch_player_complete_data(
         )
 
     verified_debut = min(
-        game["game_date"]
-        for game in games
+        game["game_date"] for game in games
     )
 
     return {
