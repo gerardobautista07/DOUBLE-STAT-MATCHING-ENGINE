@@ -1,64 +1,24 @@
-from nba_api.live.nba.endpoints import scoreboard, boxscore
+
+from nba_api.stats.endpoints import leaguegamefinder
 
 
 def main():
-    print("INICIANDO RECOLECCIÓN DIARIA DE DD")
+    print("PROBANDO CONSULTA HISTÓRICA NBA")
 
-    response = scoreboard.ScoreBoard()
-    games = response.games.get_dict()
+    try:
+        finder = leaguegamefinder.LeagueGameFinder(
+            season_nullable="2025-26",
+            league_id_nullable="00",
+            timeout=60,
+        )
 
-    print("Fecha:", response.score_board_date)
-    print("Partidos:", len(games))
+        games = finder.get_data_frames()[0]
 
-    total_dd = 0
+        print("PARTIDOS ENCONTRADOS:", len(games))
+        print(games.head(10).to_string(index=False))
 
-    for game in games:
-        game_id = game["gameId"]
-
-        print(f"\nConsultando partido: {game_id}")
-
-        try:
-            result = boxscore.BoxScore(game_id)
-            data = result.game.get_dict()
-
-            for team_key in ("homeTeam", "awayTeam"):
-                team = data.get(team_key, {})
-
-                for player in team.get("players", []):
-                    if not player.get("played"):
-                        continue
-
-                    stats = player.get("statistics", {})
-
-                    values = [
-                        int(stats.get("points") or 0),
-                        int(stats.get("reboundsTotal") or 0),
-                        int(stats.get("assists") or 0),
-                        int(stats.get("steals") or 0),
-                        int(stats.get("blocks") or 0),
-                    ]
-
-                    categories = [
-                        name for name, value in zip(
-                            ["PTS", "REB", "AST", "STL", "BLK"],
-                            values
-                        )
-                        if value >= 10
-                    ]
-
-                    if len(categories) >= 2:
-                        total_dd += 1
-                        print(
-                            player.get("name"),
-                            team.get("teamTricode"),
-                            categories
-                        )
-
-        except Exception as error:
-            print("ERROR:", game_id, error)
-
-    print("\nTOTAL DD DEL DÍA:", total_dd)
-    print("RECOLECCIÓN COMPLETADA")
+    except Exception as error:
+        print("ERROR:", error)
 
 
 if __name__ == "__main__":
