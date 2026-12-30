@@ -34,7 +34,7 @@ class TestDDEngine(unittest.TestCase):
             if item["category"] == "career_dd"
         )
         self.assertEqual(career["next_milestone"], 118)
-        self.assertIn("Ordinal", career["exact_matches"])
+        self.assertIn("Ordinal", career["next_matches"])
 
     def test_date_analysis(self):
         result = date_analysis(
