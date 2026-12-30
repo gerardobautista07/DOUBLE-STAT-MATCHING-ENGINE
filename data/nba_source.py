@@ -159,6 +159,11 @@ def fetch_player_dd_data(
             "Se detectaron partidos duplicados."
         )
 
+    
+    all_games.sort(
+        key=lambda game: (game["game_date"], game["game_id"])
+    )
+
     dd_games = [
         game for game in all_games
         if game["dd"] == 1
@@ -167,16 +172,27 @@ def fetch_player_dd_data(
     current_season = season_label(last_year)
 
     season_games = [
+        game for game in all_games
+        if game["season"] == current_season
+    ]
+
+    season_dd_games = [
         game for game in dd_games
         if game["season"] == current_season
     ]
 
     opponent_games = []
+    opponent_dd_games = []
 
     if next_opponent:
         opponent_code = next_opponent.strip().upper()
 
         opponent_games = [
+            game for game in all_games
+            if game["opponent"].upper() == opponent_code
+        ]
+
+        opponent_dd_games = [
             game for game in dd_games
             if game["opponent"].upper() == opponent_code
         ]
@@ -190,8 +206,22 @@ def fetch_player_dd_data(
         "player_id": int(player_id),
         "as_of_date": reference.isoformat(),
         "season_type": season_type,
+
+        "career_games": len(all_games),
         "career_dd": len(dd_games),
-        "season_dd": len(season_games),
+
+        "season_games": len(season_games),
+        "season_dd": len(season_dd_games),
+
+        "home_games": sum(
+            game["location"] == "HOME"
+            for game in all_games
+        ),
+        "away_games": sum(
+            game["location"] == "AWAY"
+            for game in all_games
+        ),
+
         "home_dd": sum(
             game["location"] == "HOME"
             for game in dd_games
@@ -200,12 +230,19 @@ def fetch_player_dd_data(
             game["location"] == "AWAY"
             for game in dd_games
         ),
-        "opponent_dd": len(opponent_games),
-        "next_opponent": next_opponent,
+
+        "opponent_games": len(opponent_games),
+        "opponent_dd": len(opponent_dd_games),
+
         "last_dd_date": last_dd,
         "games_checked": len(all_games),
+        "game_history": all_games,
+        "dd_history": dd_games,
+
+        "next_opponent": next_opponent,
         "source": "NBA Stats",
     }
+
 
 
 def validate_nba_response(
