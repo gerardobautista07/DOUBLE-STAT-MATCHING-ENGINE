@@ -1,9 +1,8 @@
-DD_CIPHERS = {
-    "Ordinal": 118,
-    "Reduction": 46,
-    "Reverse Ordinal": 206,
-    "Reverse Reduction": 62,
-}
+
+from engine.gematria import calculate_gematria
+
+
+DD_CIPHERS = calculate_gematria("DOUBLE DOUBLE")
 
 DD_CATEGORIES = [
     "career_dd",
