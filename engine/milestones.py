@@ -5,7 +5,6 @@ DD_CIPHERS = {
     "Reverse Reduction": 62,
 }
 
-
 DD_CATEGORIES = [
     "career_dd",
     "season_dd",
@@ -22,7 +21,13 @@ def build_milestones(player: dict) -> list:
         current = player[category]
         next_milestone = current + 1
 
-        matches = [
+        current_matches = [
+            cipher
+            for cipher, value in DD_CIPHERS.items()
+            if value == current
+        ]
+
+        next_matches = [
             cipher
             for cipher, value in DD_CIPHERS.items()
             if value == next_milestone
@@ -32,7 +37,13 @@ def build_milestones(player: dict) -> list:
             "category": category,
             "current_dd": current,
             "next_milestone": next_milestone,
-            "exact_matches": matches,
+            "current_matches": current_matches,
+            "next_matches": next_matches,
+            "classification": (
+                "A" if current_matches
+                else "B" if next_matches
+                else "NO_MATCH"
+            ),
         })
 
     return results
