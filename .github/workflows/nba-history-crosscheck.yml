@@ -1,0 +1,22 @@
+name: NBA CDN Historical Crosscheck
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - data/nba_history_crosscheck.py
+      - tests/test_nba_history_crosscheck.py
+      - .github/workflows/nba-history-crosscheck.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Historical NBA CDN box scores
+        run: python -u -m data.nba_history_crosscheck

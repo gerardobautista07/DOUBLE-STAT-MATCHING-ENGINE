@@ -18,6 +18,9 @@ PILOT_PLAYER = "1966"
 PILOT_SEASON = 2018
 PILOT_TYPE = "REGULAR"
 PILOT_EXPECTED = 82
+# El registro oficial de Cleveland es comparable: LeBron nunca alcanzó 10 STL ni BLK.
+PILOT_EXPECTED_DD = 52
+PILOT_DD_REFERENCE = "https://cdn.nba.com/teams/uploads/sites/1610612739/2025/02/250212-cletor-notes.pdf"
 PILOT_REFERENCE = "https://www.basketball-reference.com/tools/share.fcgi?id=nFXjH"
 CONTEXT_FIELDS = ("event_id", "game_date", "game_timestamp", "team_id", "opponent_id", "location", "season_type")
 
@@ -61,6 +64,9 @@ def verify_pilot_bundle(directory):
             row.get("espn_player_id") != PILOT_PLAYER or row.get("season_end") != PILOT_SEASON or
             row.get("season_type") != PILOT_TYPE or type(row.get("dd")) is not int or row["dd"] not in (0, 1)):
             raise ValueError(f"Registro fuera de alcance: {row['event_id']}")
+    actual_dd = sum(row["dd"] for row in records)
+    if actual_dd != PILOT_EXPECTED_DD:
+        raise ValueError(f"DD no conciliados: {actual_dd} != {PILOT_EXPECTED_DD}; referencia={PILOT_DD_REFERENCE}")
     return bundle
 
 

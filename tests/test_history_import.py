@@ -22,7 +22,7 @@ class HistoryImportTests(unittest.TestCase):
                 "event_id": str(i+1), "game_date": day, "game_timestamp": day+"T20:00:00-05:00",
                 "season_type": "REGULAR", "team_id": "5", "opponent_id": "2",
                 "location": "HOME" if i%2 else "AWAY", "espn_player_id": "1966",
-                "season_end": 2018, "source": "ESPN_BOXSCORE", "dd": i%2,
+                "season_end": 2018, "source": "ESPN_BOXSCORE", "dd": int(i<52),
             })
         self.bundle = {"espn_player_id": "1966", "season_end": 2018, "season_type": "REGULAR",
                        "cutoff": "2018-04-12", "expected_games": 82, "reference": PILOT_REFERENCE,
@@ -47,12 +47,20 @@ class HistoryImportTests(unittest.TestCase):
         target = self.root / "pilot.sqlite"
         result = create_pilot_database(self.root, target, self.inventory, "2026-12-29")
         self.assertEqual((result["active_candidates"], result["games"], result["dd"], result["without_dd"]),
-                         (2,82,41,41))
+                         (2,82,52,30))
         db = connect_history(target)
         try:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM player_games").fetchone()[0], 82)
         finally:
             db.close()
+
+    def test_dd_mismatch_not_published(self):
+        self.records[0]["dd"] = 0
+        self.write()
+        target = self.root / "pilot.sqlite"
+        with self.assertRaisesRegex(ValueError, "DD no conciliados"):
+            create_pilot_database(self.root, target, self.inventory, "2026-12-29")
+        self.assertFalse(target.exists())
 
     def test_partial_rejected_no_database(self):
         self.audit["verified_boxscores"] = 81
