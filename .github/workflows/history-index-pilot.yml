@@ -5,17 +5,19 @@ on:
     paths:
       - data/history_index.py
       - tests/test_history_index.py
+      - data/history_certificates.py
+      - tests/test_history_certificates.py
       - .github/workflows/history-index-pilot.yml
   workflow_dispatch:
     inputs:
       previous_run_id:
         description: Run ID containing dd-history-index (or initial database pilot)
         required: false
-        default: '52849370940'
+        default: '52850286062'
       artifact_name:
         description: Artifact name
         required: false
-        default: dd-history-database-pilot
+        default: dd-history-index
 permissions:
   contents: read
   actions: read
@@ -36,13 +38,16 @@ jobs:
       - name: Retrieve prior database
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name || 'dd-history-database-pilot' }}
+          name: ${{ inputs.artifact_name || 'dd-history-index' }}
           path: ${{ runner.temp }}/history
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id || '52849370940' }}
+          run-id: ${{ inputs.previous_run_id || '52850286062' }}
+      - name: Certify Giddey regular season from independently documented counts
+        run: |
+          python -u -m data.history_certificates --db "$RUNNER_TEMP/history/history.sqlite" --cutoff 2026-12-29 --report "$RUNNER_TEMP/history/giddey-2022-certificate.json"
       - name: Index active players and hydrate historic sample
         run: |
-          python -u -m data.history_index --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/index-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 30 --sample 1966:2004 --sample 1966:2018 --sample 4871145:2022 --sample 4871145:2024 --sample 4871145:2025 --hydrate 4871145:2022 --hydrate-limit 60
+          python -u -m data.history_index --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/index-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 60 --hydrate 1966:2004 --hydrate-limit 80 --hydrate-events 35
       - name: Upload indexed database and audit
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

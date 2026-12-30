@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS gamelog_hydration_audit (
     error TEXT,
     PRIMARY KEY (espn_player_id,season_end,cutoff,event_id)
 );
+CREATE TABLE IF NOT EXISTS event_backfill_audit (
+    event_id TEXT NOT NULL,
+    season_end INTEGER NOT NULL,
+    cutoff TEXT NOT NULL,
+    status TEXT NOT NULL,
+    audit_json TEXT NOT NULL,
+    PRIMARY KEY (event_id,season_end,cutoff)
+);
 CREATE TABLE IF NOT EXISTS gamelog_index_audit (
     espn_player_id TEXT NOT NULL,
     season_end INTEGER NOT NULL,
@@ -72,7 +80,7 @@ def parse_index(payload, year, cutoff):
     labels = payload.get("labels", [])
     metadata, blocks = payload.get("events"), payload.get("seasonTypes")
     if not isinstance(metadata, dict) or not isinstance(blocks, list):
-        raise ValueError("Esquema de game log desconocido.")
+        raise ValueError(f"Esquema de game log desconocido: claves={sorted(payload)}")
     if not blocks:
         return [], {"empty_response": True}
     if not isinstance(labels, list) or any(labels.count(k) != 1 for k in ("PTS","REB","AST")):
@@ -237,6 +245,69 @@ def hydrate_index(db, aid, year, cutoff, fetch, limit):
             "inserted":inserted,"errors":errors,**after}
 
 
+
+def hydrate_pending_events(db, year, cutoff, fetch, limit):
+    """One final Box Score per unique event; retain observations for all active IDs."""
+    active = {r[0] for r in db.execute("""SELECT espn_player_id FROM active_inventory
+        WHERE snapshot_date=(SELECT MAX(snapshot_date) FROM active_inventory)
+        AND espn_player_id IS NOT NULL""")}
+    queue = [r[0] for r in db.execute("""SELECT i.event_id FROM gamelog_index i
+        WHERE i.season_end=? AND i.cutoff=?
+        AND NOT EXISTS (SELECT 1 FROM player_games g WHERE g.espn_player_id=i.espn_player_id
+                        AND g.event_id=i.event_id)
+        AND NOT EXISTS (SELECT 1 FROM event_backfill_audit a WHERE a.event_id=i.event_id
+                        AND a.season_end=i.season_end AND a.cutoff=i.cutoff AND a.status!='ERROR')
+        GROUP BY i.event_id ORDER BY COUNT(*) DESC,MIN(i.game_date),i.event_id LIMIT ?""",(year,cutoff,limit))]
+    results=[]
+    for event in queue:
+        report={"event_id":event,"inserted":0,"conflicts":[]}
+        try:
+            indexed={r["espn_player_id"]:dict(r) for r in db.execute("""SELECT * FROM gamelog_index
+                WHERE event_id=? AND season_end=? AND cutoff=?""",(event,year,cutoff))}
+            summary=fetch("summary",{"event":event})
+            context=event_context(summary.get("header") or {})
+            if context is None or context["event_id"]!=event or context["season_end"]!=year or context["game_date"]>cutoff:
+                raise ValueError("Evento, fecha o competición incompatible.")
+            rows,dnp=parse_boxscore(summary,context,active)
+            known={r["espn_player_id"]:dict(r) for r in db.execute(
+                "SELECT * FROM effective_player_games WHERE event_id=?",(event,))}
+            box={r["espn_player_id"]:r for r in rows}
+            # El índice debe confirmar al menos la identidad, fecha y contexto de una participación.
+            if not any(aid in indexed and all(row[k]==indexed[aid][k] for k in FIELDS[:-1])
+                       for aid,row in box.items()):
+                raise ValueError("Ninguna participación confirma el contexto del índice.")
+            for aid in sorted(indexed.keys()-box.keys()):
+                report["conflicts"].append({"espn_player_id":aid,"fields":["DNP" if aid in dnp else "NOT_FOUND"]})
+            for aid,row in box.items():
+                prior=known.get(aid)
+                if prior is not None:
+                    conflicts=[k for k in (*FIELDS,"team_id","season_end") if prior[k]!=row[k]]
+                    if conflicts:
+                        report["conflicts"].append({"espn_player_id":aid,"fields":conflicts,"source":"PERSISTED"})
+                    continue
+                candidate=indexed.get(aid)
+                if candidate is not None:
+                    conflicts=[k for k in FIELDS if candidate[k]!=row[k]]
+                    if conflicts:
+                        report["conflicts"].append({"espn_player_id":aid,"fields":conflicts,"source":"GAMELOG"})
+                        continue
+                persist_observations(db,[row],cutoff)
+                report["inserted"]+=1
+            report["status"]="REVIEW" if report["conflicts"] else "OBSERVED"
+            report["active_participants"]=len(rows)
+        except Exception as error:
+            report["status"]="ERROR"
+            report["error"]=str(error)
+        with db:
+            db.execute("""INSERT INTO event_backfill_audit VALUES (?,?,?,?,?)
+                ON CONFLICT(event_id,season_end,cutoff) DO UPDATE SET
+                status=excluded.status,audit_json=excluded.audit_json""",
+                (event,year,cutoff,report["status"],json.dumps(report)))
+        results.append(report)
+        print("EVENT BACKFILL:",json.dumps(report),flush=True)
+    return results
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db",type=Path,required=True)
@@ -248,11 +319,12 @@ def main():
     parser.add_argument("--sample",action="append",default=[],help="ESPN_ID:season (additional diagnostic)")
     parser.add_argument("--hydrate",action="append",default=[],help="ESPN_ID:season")
     parser.add_argument("--hydrate-limit",type=int,default=60)
+    parser.add_argument("--hydrate-events",type=int,default=0)
     args=parser.parse_args()
     cutoff=iso_date(args.cutoff)
     if cutoff>=datetime.now(ET).date().isoformat() or not 2004<=args.season<=date.fromisoformat(cutoff).year+1:
         parser.error("Corte o temporada fuera de alcance.")
-    if not 0<=args.limit<=100 or not 0<=args.hydrate_limit<=100:
+    if not 0<=args.limit<=100 or not 0<=args.hydrate_limit<=100 or not 0<=args.hydrate_events<=100:
         parser.error("Límites de lote: 0..100.")
     db=connect_history(args.db)
     try:
@@ -291,6 +363,7 @@ def main():
             hydration.append(report)
             print("HYDRATE:",json.dumps({k:v for k,v in report.items() if k not in
                 ("missing_from_observations","missing_from_index","conflicts")}),flush=True)
+        events=hydrate_pending_events(db,args.season,cutoff,fetch,args.hydrate_events)
         # Balance de todos los candidatos, incluidos los que aún no tienen ESPN.
         statuses={r["espn_player_id"]:r["status"] for r in db.execute(
             "SELECT espn_player_id,status FROM gamelog_index_audit WHERE season_end=? AND cutoff=?",
@@ -303,12 +376,12 @@ def main():
                 "coverage":coverage,"indexed_rows":db.execute("SELECT COUNT(*) FROM gamelog_index").fetchone()[0],
                 "database_games":db.execute("SELECT COUNT(*) FROM player_games").fetchone()[0],
                 "integrity":db.execute("PRAGMA integrity_check").fetchone()[0],
-                "index_reports":reports,"hydration":hydration}
+                "index_reports":reports,"hydration":hydration,"event_backfill":events}
         args.report.parent.mkdir(parents=True,exist_ok=True)
         args.report.write_text(json.dumps(result,indent=2,ensure_ascii=False))
-        print("INDEX RESULT:",json.dumps({k:v for k,v in result.items() if k not in ("coverage","index_reports","hydration")}),flush=True)
+        print("INDEX RESULT:",json.dumps({k:v for k,v in result.items() if k not in ("coverage","index_reports","hydration","event_backfill")}),flush=True)
         return int(result["integrity"]!="ok" or any(r["status"]=="SOURCE_ERROR" for r in reports)
-                   or any(r["errors"] for r in hydration))
+                   or any(r["errors"] for r in hydration) or any(r["status"]=="ERROR" for r in events))
     finally:
         db.close()
 

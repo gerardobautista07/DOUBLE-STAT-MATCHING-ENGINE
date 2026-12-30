@@ -72,3 +72,22 @@ class HistoryIndexTests(unittest.TestCase):
     def test_empty_is_not_zero(self):
         rows,skipped=parse_index({"events":{},"seasonTypes":[]},2027,self.cutoff)
         self.assertEqual(store_index(self.db,"b",2027,self.cutoff,rows,skipped)["status"],"EMPTY_UNVERIFIED")
+
+    def test_unique_event_backfills_all_active_participants(self):
+        from data.history_index import hydrate_pending_events
+        self.index()
+        self.summary["boxscore"]["players"][1]["statistics"][0]["athletes"].append(
+            {"athlete":{"id":"b"},"stats":["5","3","2"]})
+        calls=[]
+        def fetch(endpoint,params):
+            calls.append(params["event"])
+            return self.summary
+        result=hydrate_pending_events(self.db,2027,self.cutoff,fetch,2)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(sum(r["inserted"] for r in result),2)
+        observed=self.db.execute("SELECT espn_player_id,dd FROM player_games ORDER BY espn_player_id").fetchall()
+        self.assertEqual([tuple(r) for r in observed],[("a",1),("b",0)])
+        self.assertEqual(sum(r["status"]=="OBSERVED" for r in result),1)
+        calls.clear()
+        hydrate_pending_events(self.db,2027,self.cutoff,fetch,2)
+        self.assertEqual(calls,["no"])
