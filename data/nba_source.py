@@ -68,6 +68,32 @@ def parse_game_date(value) -> date:
     )
 
 
+def _extract_dataframe(response, attribute_name):
+    """
+    Acepta tanto el objeto NBA Stats como un DataFrame
+    directo, útil también para pruebas automatizadas.
+    """
+    frame = getattr(response, attribute_name, None)
+
+    if frame is None:
+        raise NBADataSourceError(
+            f"NBA Stats no devolvió {attribute_name}."
+        )
+
+    if isinstance(frame, pd.DataFrame):
+        return frame
+
+    if hasattr(frame, "get_data_frame"):
+        result = frame.get_data_frame()
+
+        if isinstance(result, pd.DataFrame):
+            return result
+
+    raise NBADataSourceError(
+        f"Formato de respuesta inválido: {attribute_name}"
+    )
+
+
 def fetch_player_bio(player_id: int) -> dict:
     """
     Obtiene la identidad y los datos biográficos oficiales
@@ -79,9 +105,15 @@ def fetch_player_bio(player_id: int) -> dict:
             timeout=REQUEST_TIMEOUT,
         )
 
-        frame = response.common_player_info.get_data_frame()
+        frame = _extract_dataframe(
+            response,
+            "common_player_info",
+        )
 
     except Exception as error:
+        if isinstance(error, NBADataSourceError):
+            raise
+
         raise NBADataSourceError(
             f"No se pudo consultar la ficha biográfica "
             f"del jugador {player_id}: {error}"
@@ -119,7 +151,6 @@ def fetch_player_bio(player_id: int) -> dict:
             )
 
         birth_date = parse_game_date(row["BIRTHDATE"])
-
         first_season_year = int(row["FROM_YEAR"])
 
         if first_season_year <= 0:
@@ -250,12 +281,7 @@ def fetch_player_dd_data(
     next_opponent: str = None,
     season_type: str = "Regular Season",
 ) -> dict:
-    """
-    Recupera el historial de partidos desde la fecha indicada.
 
-    Conserva el historial completo de partidos y separa
-    los partidos que terminaron en Double Double.
-    """
     try:
         debut = date.fromisoformat(debut_date)
         reference = date.fromisoformat(as_of_date)
@@ -306,9 +332,7 @@ def fetch_player_dd_data(
                 )
 
             for _, row in logs.iterrows():
-                game_date = parse_game_date(
-                    row["GAME_DATE"]
-                )
+                game_date = parse_game_date(row["GAME_DATE"])
 
                 if game_date < debut or game_date > reference:
                     continue
@@ -423,67 +447,53 @@ def fetch_player_dd_data(
     )
 
     games_by_weekday = Counter(
-        game["weekday"]
-        for game in all_games
+        game["weekday"] for game in all_games
     )
 
     dd_by_weekday = Counter(
-        game["weekday"]
-        for game in dd_games
+        game["weekday"] for game in dd_games
     )
 
     games_by_season_type = Counter(
-        game["season_type"]
-        for game in all_games
+        game["season_type"] for game in all_games
     )
 
     dd_by_season_type = Counter(
-        game["season_type"]
-        for game in dd_games
+        game["season_type"] for game in dd_games
     )
 
     games_by_season = Counter(
-        game["season"]
-        for game in all_games
+        game["season"] for game in all_games
     )
 
     dd_by_season = Counter(
-        game["season"]
-        for game in dd_games
+        game["season"] for game in dd_games
     )
 
     games_by_month = Counter(
-        parse_game_date(
-            game["game_date"]
-        ).strftime("%B")
+        parse_game_date(game["game_date"]).strftime("%B")
         for game in all_games
     )
 
     dd_by_month = Counter(
-        parse_game_date(
-            game["game_date"]
-        ).strftime("%B")
+        parse_game_date(game["game_date"]).strftime("%B")
         for game in dd_games
     )
 
     games_by_team = Counter(
-        game["team"]
-        for game in all_games
+        game["team"] for game in all_games
     )
 
     dd_by_team = Counter(
-        game["team"]
-        for game in dd_games
+        game["team"] for game in dd_games
     )
 
     games_by_opponent = Counter(
-        game["opponent"]
-        for game in all_games
+        game["opponent"] for game in all_games
     )
 
     dd_by_opponent = Counter(
-        game["opponent"]
-        for game in dd_games
+        game["opponent"] for game in dd_games
     )
 
     return {
@@ -504,15 +514,11 @@ def fetch_player_dd_data(
         "career_dd": len(dd_games),
 
         "regular_season_games": (
-            games_by_season_type.get(
-                "Regular Season", 0
-            )
+            games_by_season_type.get("Regular Season", 0)
         ),
 
         "playoff_games": (
-            games_by_season_type.get(
-                "Playoffs", 0
-            )
+            games_by_season_type.get("Playoffs", 0)
         ),
 
         "season_games": len(season_games),
@@ -544,13 +550,8 @@ def fetch_player_dd_data(
         "games_by_weekday": dict(games_by_weekday),
         "dd_by_weekday": dict(dd_by_weekday),
 
-        "games_by_season_type": dict(
-            games_by_season_type
-        ),
-
-        "dd_by_season_type": dict(
-            dd_by_season_type
-        ),
+        "games_by_season_type": dict(games_by_season_type),
+        "dd_by_season_type": dict(dd_by_season_type),
 
         "games_by_season": dict(games_by_season),
         "dd_by_season": dict(dd_by_season),
@@ -582,17 +583,7 @@ def fetch_player_complete_data(
     next_opponent: str = None,
     season_type: str = "Both",
 ) -> dict:
-    """
-    Construye un registro completo:
 
-    1. Identidad y nacimiento desde CommonPlayerInfo.
-    2. Primera temporada registrada desde FROM_YEAR.
-    3. Historial completo desde esa temporada.
-    4. Debut derivado del primer partido recuperado.
-
-    El debut resultante corresponde al primer partido
-    de temporada regular/playoffs recuperado, no a preseason.
-    """
     try:
         reference = date.fromisoformat(as_of_date)
 
@@ -604,8 +595,6 @@ def fetch_player_complete_data(
     bio = fetch_player_bio(player_id)
 
     first_season_year = bio["first_season_year"]
-
-    # Octubre inicia la temporada indicada por FROM_YEAR.
     search_start = date(first_season_year, 10, 1)
 
     if search_start > reference:
@@ -634,7 +623,7 @@ def fetch_player_complete_data(
         for game in games
     )
 
-    complete_record = {
+    return {
         **bio,
         **history,
         "debut_date": verified_debut,
@@ -646,8 +635,6 @@ def fetch_player_complete_data(
             "primer partido recuperado"
         ),
     }
-
-    return complete_record
 
 
 def validate_nba_response(
