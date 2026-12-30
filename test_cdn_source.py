@@ -13,7 +13,7 @@ def main():
 
     players = get_active_nba_players()
     catalog = build_active_player_catalog(players)
-    validation = validate_active_player_catalog()
+    validation = validate_active_player_catalog(players)
 
     matched = [
         player for player in players
