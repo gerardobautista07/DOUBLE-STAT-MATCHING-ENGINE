@@ -1,52 +1,27 @@
 
-import requests
-
-
-BASE_URL = (
-    "https://site.api.espn.com/apis/site/v2/"
-    "sports/basketball/nba"
-)
+from nba_api.stats.static import players
 
 
 def main():
-    response = requests.get(
-        f"{BASE_URL}/teams",
-        timeout=30,
-    )
-    response.raise_for_status()
+    active_players = players.get_active_players()
 
-    groups = response.json()["sports"][0]["leagues"][0]["teams"]
+    ids = [player["id"] for player in active_players]
 
-    total_players = 0
-    total_teams = 0
+    print("NBA STATIC PLAYER AUDIT")
+    print("TOTAL JUGADORES:", len(active_players))
+    print("IDS UNICOS:", len(set(ids)))
+    print("REGISTROS DUPLICADOS:", len(ids) - len(set(ids)))
 
-    for item in groups:
-        team = item["team"]
-        team_id = team["id"]
-        abbreviation = team["abbreviation"].upper()
-        name = team["displayName"]
+    print("\nPRIMEROS 15 JUGADORES:")
 
-        roster_response = requests.get(
-            f"{BASE_URL}/teams/{team_id}/roster",
-            timeout=30,
-        )
-        roster_response.raise_for_status()
-
-        athletes = roster_response.json().get("athletes", [])
-
-        total_teams += 1
-        total_players += len(athletes)
-
+    for player in active_players[:15]:
         print(
-            abbreviation,
+            player["id"],
             "|",
-            name,
-            "| JUGADORES:",
-            len(athletes),
+            player["full_name"],
+            "| ACTIVO:",
+            player["is_active"],
         )
-
-    print("\nTOTAL EQUIPOS:", total_teams)
-    print("TOTAL JUGADORES:", total_players)
 
 
 if __name__ == "__main__":
