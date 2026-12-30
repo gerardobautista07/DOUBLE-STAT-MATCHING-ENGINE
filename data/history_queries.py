@@ -93,7 +93,7 @@ def query_dd(connection, espn_player_id, seasons, season_types, cutoff, *,
         """SELECT COUNT(*) AS games, COALESCE(SUM(dd),0) AS dd,
            MAX(game_date) AS last_game_date,
            MAX(CASE WHEN dd=1 THEN game_date END) AS last_dd_date
-           FROM player_games WHERE """ + " AND ".join(clauses), params
+           FROM effective_player_games WHERE """ + " AND ".join(clauses), params
     ).fetchone()
     games, dd = result["games"], result["dd"]
     return {
@@ -107,3 +107,4 @@ def query_dd(connection, espn_player_id, seasons, season_types, cutoff, *,
         "next_dd_if_matching_context": dd+1,
         "next_game_if_matching_context": games+1,
     }
+

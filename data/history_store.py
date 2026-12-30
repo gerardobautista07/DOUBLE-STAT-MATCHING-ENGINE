@@ -52,6 +52,27 @@ CREATE TABLE IF NOT EXISTS player_games (
     PRIMARY KEY (espn_player_id, event_id),
     CHECK (team_id != opponent_id)
 );
+CREATE TABLE IF NOT EXISTS game_dd_reconciliation (
+    espn_player_id TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    nba_player_id INTEGER NOT NULL,
+    nba_game_id TEXT NOT NULL,
+    original_dd INTEGER NOT NULL CHECK (original_dd IN (0,1)),
+    corrected_dd INTEGER NOT NULL CHECK (corrected_dd IN (0,1)),
+    evidence_source TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    review_date TEXT NOT NULL,
+    PRIMARY KEY (espn_player_id, event_id),
+    FOREIGN KEY (espn_player_id,event_id) REFERENCES player_games (espn_player_id,event_id),
+    CHECK (original_dd != corrected_dd)
+);
+CREATE VIEW IF NOT EXISTS effective_player_games AS
+SELECT g.espn_player_id,g.event_id,g.season_end,g.season_type,g.game_date,
+       g.game_timestamp,g.team_id,g.opponent_id,g.location,
+       COALESCE(r.corrected_dd,g.dd) AS dd,
+       COALESCE(r.evidence_source,g.source) AS source
+FROM player_games g LEFT JOIN game_dd_reconciliation r
+ON r.espn_player_id=g.espn_player_id AND r.event_id=g.event_id;
 CREATE INDEX IF NOT EXISTS idx_player_games_query ON player_games
     (espn_player_id, season_end, season_type, game_date, location, opponent_id);
 """
@@ -157,3 +178,4 @@ def store_season(connection, athlete_id, season_end, season_type, cutoff, record
                reference=excluded.reference, status=excluded.status""",
             (athlete_id, season_end, season_type, cutoff, count, expected_games, reference, status))
     return {"observed_games": count, "expected_games": expected_games, "status": status}
+

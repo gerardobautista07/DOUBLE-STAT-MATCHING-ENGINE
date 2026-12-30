@@ -13,6 +13,7 @@ import os
 
 from data.history_store import connect_history, save_inventory, store_season
 from data.history_queries import query_dd
+from data.history_reconciliation import reviewed_lebron_corrections, save_reviewed_corrections
 
 PILOT_PLAYER = "1966"
 PILOT_SEASON = 2018
@@ -29,7 +30,7 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def verify_pilot_bundle(directory):
+def verify_pilot_bundle(directory, reviewed=False):
     directory = Path(directory)
     bundle = read_json(directory / "lebron-2018-regular-verified.json")
     schedule = read_json(directory / "cleveland-2018-schedule.json")
@@ -64,19 +65,20 @@ def verify_pilot_bundle(directory):
             row.get("espn_player_id") != PILOT_PLAYER or row.get("season_end") != PILOT_SEASON or
             row.get("season_type") != PILOT_TYPE or type(row.get("dd")) is not int or row["dd"] not in (0, 1)):
             raise ValueError(f"Registro fuera de alcance: {row['event_id']}")
-    actual_dd = sum(row["dd"] for row in records)
+    corrections = reviewed_lebron_corrections(records) if reviewed else []
+    actual_dd = sum(row["dd"] for row in records) + sum(c["corrected_dd"] - c["original_dd"] for c in corrections)
     if actual_dd != PILOT_EXPECTED_DD:
         raise ValueError(f"DD no conciliados: {actual_dd} != {PILOT_EXPECTED_DD}; referencia={PILOT_DD_REFERENCE}")
-    return bundle
+    return {**bundle, "corrections": corrections}
 
 
-def create_pilot_database(directory, destination, inventory, snapshot_date):
+def create_pilot_database(directory, destination, inventory, snapshot_date, reviewed=False):
     """Construye en temporal y publica únicamente una nueva base íntegra.
 
     Conserva todo el inventario activo, pero solo importa la temporada piloto.
     No reemplaza ninguna base existente ni escribe en data/dd_records.json.
     """
-    bundle = verify_pilot_bundle(directory)
+    bundle = verify_pilot_bundle(directory, reviewed=reviewed)
     destination = Path(destination)
     if destination.exists():
         raise FileExistsError(f"No se reemplaza la base existente: {destination}")
@@ -90,8 +92,9 @@ def create_pilot_database(directory, destination, inventory, snapshot_date):
                                   bundle["records"], PILOT_EXPECTED, PILOT_REFERENCE)
             if result["status"] != "COUNT_RECONCILED":
                 raise ValueError("El conteo no quedó conciliado.")
+            save_reviewed_corrections(db, bundle["corrections"])
             stats = query_dd(db, PILOT_PLAYER, [PILOT_SEASON], [PILOT_TYPE], bundle["cutoff"])
-            if stats["games"] != PILOT_EXPECTED:
+            if (stats["games"], stats["dd"]) != (PILOT_EXPECTED, PILOT_EXPECTED_DD):
                 raise ValueError("El conteo almacenado no coincide.")
             inventory_count = db.execute("SELECT COUNT(*) FROM active_inventory").fetchone()[0]
             if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -102,22 +105,25 @@ def create_pilot_database(directory, destination, inventory, snapshot_date):
         # entre la comprobación inicial y esta operación.
         os.link(temporary, destination)
     return {"active_candidates": inventory_count, "games": stats["games"], "dd": stats["dd"],
-            "without_dd": stats["without_dd"], "coverage_status": stats["coverage_status"]}
+            "without_dd": stats["without_dd"], "coverage_status": stats["coverage_status"],
+            "reviewed_corrections": len(bundle["corrections"])}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--proof-dir", type=Path, required=True)
     parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--reviewed-nba-corrections", action="store_true")
     args = parser.parse_args()
     # Comprobar artefactos antes de consultar los 30 rosters.
-    verify_pilot_bundle(args.proof_dir)
+    verify_pilot_bundle(args.proof_dir, reviewed=args.reviewed_nba_corrections)
     from data.nba_players import build_active_identity_inventory
     inventory = build_active_identity_inventory()
     snapshot_date = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-    result = create_pilot_database(args.proof_dir, args.db, inventory, snapshot_date)
+    result = create_pilot_database(args.proof_dir, args.db, inventory, snapshot_date, reviewed=args.reviewed_nba_corrections)
     print("BASE PILOTO (una temporada, no carrera completa):", json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
     main()
+

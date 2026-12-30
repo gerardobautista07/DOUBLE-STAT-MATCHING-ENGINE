@@ -1,0 +1,88 @@
+name: History Database Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - data/history_batch.py
+      - data/history_reconciliation.py
+      - data/history_import.py
+      - data/history_store.py
+      - data/history_queries.py
+      - tests/test_history_batch.py
+      - tests/test_history_reconciliation.py
+      - .github/workflows/history-database-pilot.yml
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First completed Eastern date (YYYY-MM-DD)
+        default: '2026-12-29'
+        required: true
+      end:
+        description: Last completed Eastern date (maximum 7 days)
+        default: '2026-12-29'
+        required: true
+      previous_run_id:
+        description: Optional previous History Database Pilot run ID to resume
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: history-database-pilot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Resume prior database artifact
+        id: resume
+        if: ${{ inputs.previous_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: dd-history-database-pilot
+          path: ${{ runner.temp }}/history
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_run_id }}
+      - name: Retrieve original ESPN audit
+        if: ${{ inputs.previous_run_id == '' }}
+        id: audit
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: espn-history-pilot-audit
+          path: ${{ runner.temp }}/proof
+          github-token: ${{ github.token }}
+          run-id: 52846951038
+      - name: Reconstruct audit if expired
+        if: ${{ inputs.previous_run_id == '' && steps.audit.outcome == 'failure' }}
+        run: python -u test_espn_player_history.py --output-dir "$RUNNER_TEMP/proof"
+      - name: Create reconciled season database
+        id: import
+        if: ${{ inputs.previous_run_id == '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/history"
+          python -u -m data.history_import --proof-dir "$RUNNER_TEMP/proof" --db "$RUNNER_TEMP/history/history.sqlite" --reviewed-nba-corrections
+      - name: Collect league-wide observations
+        if: ${{ !cancelled() && (steps.import.outcome == 'success' || steps.resume.outcome == 'success') }}
+        env:
+          START: ${{ inputs.start || '2026-12-29' }}
+          END: ${{ inputs.end || '2026-12-29' }}
+        run: |
+          args=()
+          if [[ "$START" == '2026-12-29' && "$END" == '2026-12-29' ]]; then args+=(--expected-games 9); fi
+          python -u -m data.history_batch --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --start "$START" --end "$END" --report "$RUNNER_TEMP/history/coverage.json" "${args[@]}"
+      - name: Upload pilot database and coverage
+        if: ${{ !cancelled() && (steps.import.outcome == 'success' || steps.resume.outcome == 'success') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dd-history-database-pilot
+          path: ${{ runner.temp }}/history/
+          retention-days: 14

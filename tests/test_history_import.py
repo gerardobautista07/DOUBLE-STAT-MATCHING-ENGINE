@@ -90,3 +90,27 @@ class HistoryImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_pilot_database(self.root, target, self.inventory[1:], "2026-12-29")
         self.assertFalse(target.exists())
+
+
+    def test_reviewed_import_preserves_original_and_reconciles_52(self):
+        from data.history_reconciliation import REFERENCES, ESPN_TEAMS
+        from data.nba_history_crosscheck import CASES
+        for row, case in zip(self.records[:3], (c for c in CASES if c[0] in REFERENCES)):
+            event, nba, day, rival, location, dd = case
+            row.update(event_id=event, game_date=day, game_timestamp=day+"T20:00:00-05:00",
+                       opponent_id=ESPN_TEAMS[rival], location=location, dd=0)
+        # Avoid collision with synthetic calendar dates.
+        for i, row in enumerate(self.records[3:], 3):
+            day = (date(2017, 11, 1) + timedelta(days=i)).isoformat()
+            row.update(game_date=day,game_timestamp=day+"T20:00:00-05:00")
+        self.schedule = [dict(row) for row in self.records]
+        self.write()
+        target = self.root / "reviewed.sqlite"
+        result = create_pilot_database(self.root, target, self.inventory, "2026-12-30", reviewed=True)
+        self.assertEqual((result["dd"], result["reviewed_corrections"]), (52,3))
+        db = connect_history(target)
+        try:
+            self.assertEqual(db.execute("SELECT SUM(dd) FROM player_games").fetchone()[0],49)
+            self.assertEqual(db.execute("SELECT SUM(dd) FROM effective_player_games").fetchone()[0],52)
+        finally:
+            db.close()

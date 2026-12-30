@@ -102,3 +102,11 @@ No se inventarán estadísticas, fechas ni valores gemátricos. Las coincidencia
 8. Objetivo
 
 Construir un motor automático, reproducible y ampliable que encuentre conexiones limpias entre los Double Doubles de cada jugador, los hitos siguientes, los ocho sistemas gemátricos y sus fechas personales.
+
+
+### Piloto de base histórica persistente (rama de desarrollo)
+
+- `data/history_reconciliation.py` registra tres DD de LeBron 2017-18 contrastados manualmente con fichas públicas oficiales de NBA. Los valores originales de ESPN se mantienen en `player_games`; `game_dd_reconciliation` conserva ambos IDs, evidencia y valor revisado. Las consultas usan `effective_player_games`. No se atribuye la revisión a NBA CDN ni se extrapola a otros partidos.
+- `data/history_batch.py` recibe una ventana Eastern de hasta siete días completos, descarga cada partido una sola vez y persiste solo observaciones de candidatos del inventario activo congelado (incluyendo DD=0). El cache JSON local permite reintentos; no se publica como artefacto. No observar a alguien no significa DNP. No certifica temporada ni carrera a partir de una jornada.
+- Workflow **History Database Pilot**: artefacto privado según los permisos del repositorio `dd-history-database-pilot` (SQLite y reporte JSON, retención 14 días). Nuevas ejecuciones pueden recibir `previous_run_id` de una ejecución anterior del mismo workflow para acumular datos. No se escribe en main ni en el JSON legado. Si expira el artefacto inicial, se reconstruye el piloto.
+- La colección histórica masiva sigue pendiente: falta validar globalmente los juegos, excluir partidos especiales según metadatos, reconciliar conteos por temporada, identificar debut y resolver identidades no emparejadas. Un marcador vacío no prueba ausencia de juegos; el conteo externo de nueve encuentros solo corresponde a la jornada piloto 2026-12-29.
