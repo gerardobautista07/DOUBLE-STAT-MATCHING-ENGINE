@@ -44,9 +44,16 @@
     "game_date": "2026-12-29",
     "player_id": 1629651,
     "player_name": "Nic Claxton",
+    "team_id": 1610612741,
+    "team_name": "Bulls",
+    "team_tricode": "CHI",
     "team": "CHI",
+    "opponent_id": 1610612737,
+    "opponent_name": "Hawks",
+    "opponent_tricode": "ATL",
     "opponent": "ATL",
     "location": "AWAY",
+    "dd": 1,
     "dd_categories": [
       "PTS",
       "REB"
@@ -57,7 +64,8 @@
       "AST": 5,
       "STL": 0,
       "BLK": 1
-    }
+    },
+    "source": "NBA CDN"
   },
   {
     "game_id": "0022600463",
@@ -84,9 +92,16 @@
     "game_date": "2026-12-29",
     "player_id": 1630581,
     "player_name": "Josh Giddey",
+    "team_id": 1610612741,
+    "team_name": "Bulls",
+    "team_tricode": "CHI",
     "team": "CHI",
+    "opponent_id": 1610612737,
+    "opponent_name": "Hawks",
+    "opponent_tricode": "ATL",
     "opponent": "ATL",
     "location": "AWAY",
+    "dd": 1,
     "dd_categories": [
       "PTS",
       "REB",
@@ -98,16 +113,24 @@
       "AST": 12,
       "STL": 0,
       "BLK": 1
-    }
+    },
+    "source": "NBA CDN"
   },
   {
     "game_id": "0022600462",
     "game_date": "2026-12-29",
     "player_id": 1630700,
     "player_name": "Dyson Daniels",
+    "team_id": 1610612737,
+    "team_name": "Hawks",
+    "team_tricode": "ATL",
     "team": "ATL",
+    "opponent_id": 1610612741,
+    "opponent_name": "Bulls",
+    "opponent_tricode": "CHI",
     "opponent": "CHI",
     "location": "HOME",
+    "dd": 1,
     "dd_categories": [
       "PTS",
       "REB"
@@ -118,7 +141,8 @@
       "AST": 7,
       "STL": 5,
       "BLK": 1
-    }
+    },
+    "source": "NBA CDN"
   },
   {
     "game_id": "0022600470",
@@ -145,9 +169,16 @@
     "game_date": "2026-12-29",
     "player_id": 1641824,
     "player_name": "Matas Buzelis",
+    "team_id": 1610612741,
+    "team_name": "Bulls",
+    "team_tricode": "CHI",
     "team": "CHI",
+    "opponent_id": 1610612737,
+    "opponent_name": "Hawks",
+    "opponent_tricode": "ATL",
     "opponent": "ATL",
     "location": "AWAY",
+    "dd": 1,
     "dd_categories": [
       "PTS",
       "REB"
@@ -158,7 +189,8 @@
       "AST": 3,
       "STL": 1,
       "BLK": 0
-    }
+    },
+    "source": "NBA CDN"
   },
   {
     "game_id": "0022600468",
