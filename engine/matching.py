@@ -1,5 +1,7 @@
+
 from engine.milestones import (
     build_milestones,
+    build_weekday_milestones,
     build_game_milestones,
 )
 from engine.gematria import calculate_gematria
@@ -8,6 +10,7 @@ from engine.dates import date_analysis
 
 def match_player(player: dict) -> dict:
     milestones = build_milestones(player)
+    weekday_milestones = build_weekday_milestones(player)
     game_milestones = build_game_milestones(player)
 
     player_name = calculate_gematria(
@@ -24,7 +27,11 @@ def match_player(player: dict) -> dict:
 
     matches = []
 
-    for milestone in milestones:
+    all_dd_milestones = (
+        milestones + weekday_milestones
+    )
+
+    for milestone in all_dd_milestones:
         for cipher, target in double_double.items():
             if cipher not in player_name:
                 continue
@@ -74,7 +81,11 @@ def match_player(player: dict) -> dict:
 
     if all(
         field in player
-        for field in ("birth_date", "debut_date", "as_of_date")
+        for field in (
+            "birth_date",
+            "debut_date",
+            "as_of_date",
+        )
     ):
         date_context = date_analysis(
             player["birth_date"],
@@ -88,6 +99,7 @@ def match_player(player: dict) -> dict:
         "double_double_gematria": double_double,
         "revelation_gematria": revelation,
         "milestones": milestones,
+        "weekday_milestones": weekday_milestones,
         "game_milestones": game_milestones,
         "date_analysis": date_context,
         "matches": matches,
