@@ -1,9 +1,10 @@
+
 import unittest
-from datetime import date
 
 from data.validation import validate_player_record
 from engine.dates import date_analysis
 from engine.milestones import build_milestones
+from engine.gematria import calculate_gematria
 
 
 class TestDDEngine(unittest.TestCase):
@@ -53,8 +54,6 @@ class TestDDEngine(unittest.TestCase):
             validate_player_record(player)
 
     def test_double_double_gematria(self):
-        from engine.gematria import calculate_gematria
-
         result = calculate_gematria("DOUBLE DOUBLE")
 
         self.assertEqual(result["Ordinal"], 118)
@@ -62,10 +61,7 @@ class TestDDEngine(unittest.TestCase):
         self.assertEqual(result["Reverse Ordinal"], 206)
         self.assertEqual(result["Reverse Reduction"], 62)
 
-    
     def test_unverified_gematria_systems(self):
-        result = calculate_gematria("DOUBLE DOUBLE")
-
         expected = {
             "Ordinal": 118,
             "Reduction": 46,
@@ -77,16 +73,9 @@ class TestDDEngine(unittest.TestCase):
             "Latin": 562,
         }
 
-        self.assertEqual(result, expected)
-
-        from engine.gematria import calculate_gematria
-
         result = calculate_gematria("DOUBLE DOUBLE")
 
-        self.assertIsNone(result["Satanic"])
-        self.assertIsNone(result["Reverse Satanic"])
-        self.assertIsNone(result["Latin"])
-        self.assertIsNone(result["Sumerian"])
+        self.assertEqual(result, expected)
 
     def test_matching_engine(self):
         from engine.matching import match_player
