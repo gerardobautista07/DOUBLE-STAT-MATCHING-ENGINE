@@ -40,7 +40,7 @@ def reverse_ordinal(text: str) -> int:
 
 def reverse_reduction(text: str) -> int:
     return sum(
-        ((26 - (ord(char) - 65)) % 9) + 1
+        ((25 - (ord(char) - 65)) % 9) + 1
         for char in normalize_text(text)
     )
 
