@@ -1,0 +1,53 @@
+name: History Index Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - data/history_index.py
+      - tests/test_history_index.py
+      - .github/workflows/history-index-pilot.yml
+  workflow_dispatch:
+    inputs:
+      previous_run_id:
+        description: Run ID containing dd-history-index (or initial database pilot)
+        required: false
+        default: '52849370940'
+      artifact_name:
+        description: Artifact name
+        required: false
+        default: dd-history-database-pilot
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: history-index-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Retrieve prior database
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || 'dd-history-database-pilot' }}
+          path: ${{ runner.temp }}/history
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_run_id || '52849370940' }}
+      - name: Index active players and hydrate historic sample
+        run: |
+          python -u -m data.history_index --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/index-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 30 --sample 1966:2004 --sample 1966:2018 --sample 4871145:2022 --sample 4871145:2024 --sample 4871145:2025 --hydrate 4871145:2022 --hydrate-limit 60
+      - name: Upload indexed database and audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dd-history-index
+          path: ${{ runner.temp }}/history/
+          if-no-files-found: warn
+          retention-days: 14
