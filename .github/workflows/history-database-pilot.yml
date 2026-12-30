@@ -1,16 +1,5 @@
 name: History Database Pilot
 on:
-  push:
-    branches: [dev/espn-history-pilot]
-    paths:
-      - data/history_batch.py
-      - data/history_reconciliation.py
-      - data/history_import.py
-      - data/history_store.py
-      - data/history_queries.py
-      - tests/test_history_batch.py
-      - tests/test_history_reconciliation.py
-      - .github/workflows/history-database-pilot.yml
   workflow_dispatch:
     inputs:
       start:

@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+from data.season_calendar import in_season
 
 
 WEB_BASE = (
@@ -151,7 +152,7 @@ def parse_history(payload, season_end, cutoff=CUTOFF):
                 if game_date > cutoff:
                     skipped["posterior al corte"] += 1
                     continue
-                if not date(start, 7, 1) <= game_date <= date(season_end, 9, 30):
+                if not in_season(game_date, season_end, competition):
                     raise ValueError(f"Fecha fuera de temporada: {event_id} {game_date}")
                 if (row.get("didNotPlay") is True or
                     meta.get("didNotPlay") is True or row.get("played") is False or
@@ -297,7 +298,7 @@ def parse_regular_schedule(payload, team_id, season_end, cutoff, expected_count)
         competition.setdefault("date", event.get("date"))
         context = event_context(event_id, competition, team_id)
         day = date.fromisoformat(context["game_date"])
-        if not date(season_end - 1, 7, 1) <= day <= min(cutoff, date(season_end, 9, 30)):
+        if day > cutoff or not in_season(day, season_end, "REGULAR"):
             raise ValueError(f"Evento fuera del corte: {event_id}")
         schedule[event_id] = context
     if len(schedule) != expected_count:
@@ -939,3 +940,4 @@ if __name__ == "__main__":
         unittest.main(argv=["test_espn_player_history.py"], verbosity=2)
     else:
         raise SystemExit(run_pilot(args.output_dir))
+

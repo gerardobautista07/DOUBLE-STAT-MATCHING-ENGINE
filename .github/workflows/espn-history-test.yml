@@ -1,15 +1,6 @@
 name: ESPN Player History Pilot
 
 on:
-  push:
-    branches:
-      - dev/espn-history-pilot
-    paths:
-      - AGENTS.md
-      - data/nba_players.py
-      - tests/test_active_identity_inventory.py
-      - test_espn_player_history.py
-      - .github/workflows/espn-history-test.yml
   workflow_dispatch:
 
 permissions:
@@ -49,3 +40,4 @@ jobs:
       - name: Audit full active roster inventory
         if: ${{ !cancelled() }}
         run: python -u -m data.nba_players
+

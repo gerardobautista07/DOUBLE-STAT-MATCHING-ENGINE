@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from data.history_store import connect_history, save_inventory, store_season, iso_date
+from data.season_calendar import in_season
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
 ET = ZoneInfo("America/New_York")
@@ -66,7 +67,7 @@ def event_context(event):
         raise ValueError("Partido no finalizado.")
     timestamp = competition.get("date") or event.get("date")
     day = timestamp_day(timestamp)
-    if not date(year-1, 7, 1).isoformat() <= day <= date(year, 9, 30).isoformat():
+    if not in_season(day, year, COMPETITIONS[kind]):
         raise ValueError("Fecha fuera de temporada.")
     sides = {}
     for item in competition.get("competitors", []):

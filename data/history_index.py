@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 from data.history_batch import CachedESPN, ET, event_context, parse_boxscore, persist_observations
 from data.history_store import connect_history, iso_date
+from data.season_calendar import in_season
 
 WEB_BASE = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba"
 FIELDS = ("game_date", "season_type", "opponent_id", "location", "dd")
@@ -121,7 +122,7 @@ def parse_index(payload, year, cutoff):
                 if day > cutoff:
                     skipped["after_cutoff"] += 1
                     continue
-                if not date(year-1,7,1).isoformat() <= day <= date(year,9,30).isoformat():
+                if not in_season(day, year, kind):
                     raise ValueError("Evento fuera de temporada.")
                 if any(item.get("didNotPlay") is True or item.get("played") is False for item in (entry,meta)):
                     skipped["explicit_dnp"] += 1
@@ -246,18 +247,18 @@ def hydrate_index(db, aid, year, cutoff, fetch, limit):
 
 
 
-def hydrate_pending_events(db, year, cutoff, fetch, limit):
+def hydrate_pending_events(db, year, cutoff, fetch, limit, since=None):
     """One final Box Score per unique event; retain observations for all active IDs."""
     active = {r[0] for r in db.execute("""SELECT espn_player_id FROM active_inventory
         WHERE snapshot_date=(SELECT MAX(snapshot_date) FROM active_inventory)
         AND espn_player_id IS NOT NULL""")}
     queue = [r[0] for r in db.execute("""SELECT i.event_id FROM gamelog_index i
-        WHERE i.season_end=? AND i.cutoff=?
+        WHERE i.season_end=? AND i.cutoff=? AND i.game_date>=?
         AND NOT EXISTS (SELECT 1 FROM player_games g WHERE g.espn_player_id=i.espn_player_id
                         AND g.event_id=i.event_id)
         AND NOT EXISTS (SELECT 1 FROM event_backfill_audit a WHERE a.event_id=i.event_id
                         AND a.season_end=i.season_end AND a.cutoff=i.cutoff AND a.status!='ERROR')
-        GROUP BY i.event_id ORDER BY COUNT(*) DESC,MIN(i.game_date),i.event_id LIMIT ?""",(year,cutoff,limit))]
+        GROUP BY i.event_id ORDER BY COUNT(*) DESC,MIN(i.game_date),i.event_id LIMIT ?""",(year,cutoff,iso_date(since) if since else "0001-01-01",limit))]
     results=[]
     for event in queue:
         report={"event_id":event,"inserted":0,"conflicts":[]}
@@ -320,6 +321,7 @@ def main():
     parser.add_argument("--hydrate",action="append",default=[],help="ESPN_ID:season")
     parser.add_argument("--hydrate-limit",type=int,default=60)
     parser.add_argument("--hydrate-events",type=int,default=0)
+    parser.add_argument("--event-since",help="Lower Eastern date bound for unique event backfill")
     args=parser.parse_args()
     cutoff=iso_date(args.cutoff)
     if cutoff>=datetime.now(ET).date().isoformat() or not 2004<=args.season<=date.fromisoformat(cutoff).year+1:
@@ -363,7 +365,7 @@ def main():
             hydration.append(report)
             print("HYDRATE:",json.dumps({k:v for k,v in report.items() if k not in
                 ("missing_from_observations","missing_from_index","conflicts")}),flush=True)
-        events=hydrate_pending_events(db,args.season,cutoff,fetch,args.hydrate_events)
+        events=hydrate_pending_events(db,args.season,cutoff,fetch,args.hydrate_events,args.event_since)
         # Balance de todos los candidatos, incluidos los que aún no tienen ESPN.
         statuses={r["espn_player_id"]:r["status"] for r in db.execute(
             "SELECT espn_player_id,status FROM gamelog_index_audit WHERE season_end=? AND cutoff=?",

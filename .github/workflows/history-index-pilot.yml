@@ -1,13 +1,5 @@
 name: History Index Pilot
 on:
-  push:
-    branches: [dev/espn-history-pilot]
-    paths:
-      - data/history_index.py
-      - tests/test_history_index.py
-      - data/history_certificates.py
-      - tests/test_history_certificates.py
-      - .github/workflows/history-index-pilot.yml
   workflow_dispatch:
     inputs:
       previous_run_id:

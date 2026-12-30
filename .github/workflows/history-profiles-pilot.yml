@@ -4,6 +4,13 @@ on:
     branches: [dev/espn-history-pilot]
     paths:
       - data/history_profiles.py
+      - data/season_calendar.py
+      - data/history_index.py
+      - data/history_batch.py
+      - data/history_store.py
+      - engine/numbers.py
+      - tests/test_numbers.py
+      - tests/test_season_calendar.py
       - tests/test_history_profiles.py
       - data/profile_dates.py
       - engine/dates.py
@@ -14,7 +21,7 @@ on:
       previous_run_id:
         description: Previous run with SQLite artifact
         required: false
-        default: '52852445246'
+        default: '52852896499'
       artifact_name:
         description: Artifact name
         required: false
@@ -43,11 +50,15 @@ jobs:
           name: ${{ inputs.artifact_name || 'dd-history-profiles' }}
           path: ${{ runner.temp }}/history
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id || '52852445246' }}
+          run-id: ${{ inputs.previous_run_id || '52852896499' }}
       - name: Build date report from public bios and verified debut evidence
         run: |
           python -u -m data.profile_dates --db "$RUNNER_TEMP/history/history.sqlite" --reference 2026-12-30 --report "$RUNNER_TEMP/history/date-context.json"
+      - name: Retry exceptional 2019-20 playoffs and hydrate October events
+        run: |
+          python -u -m data.history_index --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/2019-20-recovery.json" --cutoff 2026-12-29 --season 2020 --limit 0 --sample 1966:2020 --sample 3157465:2020 --hydrate-events 12 --event-since 2020-10-01
       - name: Recover public bios and discover seasons
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: |
           python -u -m data.history_profiles --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/profiles-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 50 --history-limit 15
       - name: Hydrate current season unique events

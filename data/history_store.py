@@ -6,6 +6,7 @@ Una temporada incompleta nunca se convierte en un total certificado.
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 import sqlite3
+from data.season_calendar import in_season
 
 
 SCHEMA = """
@@ -135,7 +136,7 @@ def store_season(connection, athlete_id, season_end, season_type, cutoff, record
         day = iso_date(record["game_date"])
         if (not event or event in seen or str(record["espn_player_id"]) != athlete_id or
             record["season_end"] != season_end or record["season_type"] != season_type or
-            not date(season_end - 1, 7, 1).isoformat() <= day <= min(cutoff, date(season_end, 9, 30).isoformat()) or
+            (day > cutoff or not in_season(day, season_end, season_type)) or
             type(record["dd"]) is not int or record["dd"] not in (0, 1)):
             raise ValueError("Registro duplicado, fuera de alcance o inválido.")
         if not all(isinstance(record[k], str) and record[k] for k in
