@@ -33,7 +33,7 @@ SAMPLE_PLAYERS = [
 class TestNBAPlayers(unittest.TestCase):
 
     @patch(
-        "data.nba_players.get_active_nba_players",
+        "test_players.get_active_nba_players",
         return_value=SAMPLE_PLAYERS,
     )
     def test_active_players_are_loaded(self, mock_players):
