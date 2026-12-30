@@ -1,3 +1,4 @@
+
 from engine.gematria import calculate_gematria
 
 
@@ -47,6 +48,9 @@ def classify_milestone(current, next_value):
 
 
 def build_milestones(player: dict) -> list:
+    """
+    Conserva exactamente los cinco hitos DD originales.
+    """
     results = []
 
     for category in DD_CATEGORIES:
@@ -56,6 +60,7 @@ def build_milestones(player: dict) -> list:
             continue
 
         next_milestone = current + 1
+
         classification = classify_milestone(
             current,
             next_milestone,
@@ -68,6 +73,16 @@ def build_milestones(player: dict) -> list:
             **classification,
         })
 
+    return results
+
+
+def build_weekday_milestones(player: dict) -> list:
+    """
+    Calcula los hitos DD independientes para Monday-Sunday.
+    No modifica los cinco hitos DD principales.
+    """
+    results = []
+
     weekday_counts = player.get("dd_by_weekday", {})
 
     for weekday in WEEKDAYS:
@@ -77,6 +92,7 @@ def build_milestones(player: dict) -> list:
             continue
 
         next_milestone = current + 1
+
         classification = classify_milestone(
             current,
             next_milestone,
@@ -94,6 +110,9 @@ def build_milestones(player: dict) -> list:
 
 
 def build_game_milestones(player: dict) -> list:
+    """
+    Calcula los próximos hitos de partidos disputados.
+    """
     categories = [
         "career_games",
         "season_games",
