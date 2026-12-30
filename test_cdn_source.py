@@ -1,35 +1,52 @@
 
-from data.cdn_source import fetch_game_double_doubles
-from data.dd_store import upsert_records
+import requests
+
+
+BASE_URL = (
+    "https://site.api.espn.com/apis/site/v2/"
+    "sports/basketball/nba"
+)
 
 
 def main():
-    game_id = "0022600462"
+    response = requests.get(
+        f"{BASE_URL}/teams",
+        timeout=30,
+    )
+    response.raise_for_status()
 
-    results = fetch_game_double_doubles(game_id)
+    groups = response.json()["sports"][0]["leagues"][0]["teams"]
 
-    print("GAME:", game_id)
-    print("DETECTED DOUBLE DOUBLES:", len(results))
+    total_players = 0
+    total_teams = 0
 
-    for record in results:
+    for item in groups:
+        team = item["team"]
+        team_id = team["id"]
+        abbreviation = team["abbreviation"].upper()
+        name = team["displayName"]
+
+        roster_response = requests.get(
+            f"{BASE_URL}/teams/{team_id}/roster",
+            timeout=30,
+        )
+        roster_response.raise_for_status()
+
+        athletes = roster_response.json().get("athletes", [])
+
+        total_teams += 1
+        total_players += len(athletes)
+
         print(
-            record["player_name"],
+            abbreviation,
             "|",
-            record["team_tricode"],
-            "|",
-            record["opponent_tricode"],
-            "|",
-            record["location"],
-            "|",
-            record["dd_categories"],
+            name,
+            "| JUGADORES:",
+            len(athletes),
         )
 
-    summary = upsert_records(results)
-
-    print("\nHISTORICAL DATABASE")
-    print("TOTAL RECORDS:", summary["total_records"])
-    print("INSERTED:", summary["inserted"])
-    print("UPDATED:", summary["updated"])
+    print("\nTOTAL EQUIPOS:", total_teams)
+    print("TOTAL JUGADORES:", total_players)
 
 
 if __name__ == "__main__":
