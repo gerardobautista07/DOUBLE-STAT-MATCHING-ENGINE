@@ -15,22 +15,25 @@ on:
     inputs:
       start:
         description: First completed Eastern date (YYYY-MM-DD)
-        default: '2026-12-29'
+        default: '2026-12-22'
         required: true
       end:
         description: Last completed Eastern date (maximum 7 days)
-        default: '2026-12-29'
+        default: '2026-12-28'
         required: true
       previous_run_id:
         description: Optional previous History Database Pilot run ID to resume
         required: false
-        default: ''
+        default: '52849063630'
 permissions:
   contents: read
   actions: read
 concurrency:
   group: history-database-pilot-${{ github.ref }}
   cancel-in-progress: false
+env:
+  # El push de desarrollo verifica reanudación de la primera SQLite real.
+  PREVIOUS_RUN: ${{ github.event_name == 'push' && '52849063630' || inputs.previous_run_id }}
 jobs:
   pilot:
     runs-on: ubuntu-latest
@@ -44,15 +47,15 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Resume prior database artifact
         id: resume
-        if: ${{ inputs.previous_run_id != '' }}
+        if: ${{ env.PREVIOUS_RUN != '' }}
         uses: actions/download-artifact@v4
         with:
           name: dd-history-database-pilot
           path: ${{ runner.temp }}/history
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id }}
+          run-id: ${{ env.PREVIOUS_RUN }}
       - name: Retrieve original ESPN audit
-        if: ${{ inputs.previous_run_id == '' }}
+        if: ${{ env.PREVIOUS_RUN == '' }}
         id: audit
         continue-on-error: true
         uses: actions/download-artifact@v4
@@ -62,19 +65,19 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 52846951038
       - name: Reconstruct audit if expired
-        if: ${{ inputs.previous_run_id == '' && steps.audit.outcome == 'failure' }}
+        if: ${{ env.PREVIOUS_RUN == '' && steps.audit.outcome == 'failure' }}
         run: python -u test_espn_player_history.py --output-dir "$RUNNER_TEMP/proof"
       - name: Create reconciled season database
         id: import
-        if: ${{ inputs.previous_run_id == '' }}
+        if: ${{ env.PREVIOUS_RUN == '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/history"
           python -u -m data.history_import --proof-dir "$RUNNER_TEMP/proof" --db "$RUNNER_TEMP/history/history.sqlite" --reviewed-nba-corrections
       - name: Collect league-wide observations
         if: ${{ !cancelled() && (steps.import.outcome == 'success' || steps.resume.outcome == 'success') }}
         env:
-          START: ${{ inputs.start || '2026-12-29' }}
-          END: ${{ inputs.end || '2026-12-29' }}
+          START: ${{ inputs.start || '2026-12-22' }}
+          END: ${{ inputs.end || '2026-12-28' }}
         run: |
           args=()
           if [[ "$START" == '2026-12-29' && "$END" == '2026-12-29' ]]; then args+=(--expected-games 9); fi

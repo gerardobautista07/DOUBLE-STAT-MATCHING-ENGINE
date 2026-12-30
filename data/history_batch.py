@@ -255,14 +255,19 @@ def main():
             current += timedelta(days=1)
         played = {aid for r in reports for aid in r.get("played_ids", [])}
         dnp = {aid for r in reports for aid in r.get("explicit_dnp_ids", [])}
+        historical = {r["espn_player_id"]: r["games"] for r in db.execute(
+            "SELECT espn_player_id, COUNT(*) AS games FROM player_games GROUP BY espn_player_id")}
         coverage = []
         for r in inventory:
             aid = r["espn_player_id"]
             status = ("NO_ESPN_ID" if not aid else "OBSERVED_PLAYED" if aid in played else
                       "EXPLICIT_DNP" if aid in dnp else "NOT_OBSERVED")
-            coverage.append({"candidate_key": r["candidate_key"], "name": r["full_name"], "status": status})
+            coverage.append({"candidate_key": r["candidate_key"], "name": r["full_name"], "status": status,
+                             "observed_history_games": historical.get(aid, 0),
+                             "career_complete": False})
         result = {"snapshot": snapshot, "inventory": len(inventory), "coverage": coverage,
                   "status_counts": dict(Counter(r["status"] for r in coverage)), "days": reports,
+                  "candidates_with_observed_history": len(historical),
                   "database_games": db.execute("SELECT COUNT(*) FROM player_games").fetchone()[0],
                   "audited_dates": db.execute("SELECT COUNT(*) FROM history_day_audit").fetchone()[0],
                   "integrity": db.execute("PRAGMA integrity_check").fetchone()[0],
