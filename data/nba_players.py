@@ -92,9 +92,12 @@ def get_espn_rosters():
                 )
 
                 if not name:
-                    continue
+                    raise RuntimeError(f"Jugador ESPN sin nombre en equipo {espn_team_id}")
 
                 espn_id = str(athlete.get("id") or "")
+
+                if not espn_id:
+                    raise RuntimeError(f"Jugador ESPN sin ID: {name}")
 
                 if espn_id:
                     if espn_id in seen_espn_ids:
@@ -167,15 +170,17 @@ def build_team_crosswalk():
     return crosswalk
 
 
-def get_active_nba_players():
+def get_active_nba_players(nba_players=None, espn_players=None):
     """
     NBA es la fuente de identidad de los jugadores.
     ESPN es la fuente de asignación de equipos.
 
     Los jugadores sin coincidencia se conservan sin equipo asignado.
     """
-    nba_players = players.get_active_players()
-    espn_players = get_espn_rosters()
+    if nba_players is None:
+        nba_players = players.get_active_players()
+    if espn_players is None:
+        espn_players = get_espn_rosters()
     team_crosswalk = build_team_crosswalk()
 
     nba_by_name = {}
@@ -225,6 +230,7 @@ def get_active_nba_players():
         active_players.append({
             "id": int(player["id"]),
             "full_name": full_name,
+            "espn_player_id": espn_player["espn_id"] if espn_player else None,
             "first_name": player["first_name"],
             "last_name": player["last_name"],
 
@@ -297,6 +303,7 @@ def build_active_player_catalog(active_players=None):
 
             catalog.append({
                 "player_id": player["id"],
+                "espn_player_id": player.get("espn_player_id"),
                 "player": full_name,
                 "team_id": player.get("team_id"),
                 "team": player.get("team_name"),
@@ -370,3 +377,88 @@ def validate_active_player_catalog(
         "duplicate_player_ids": duplicate_player_ids,
         "valid": valid,
     }
+
+
+def build_active_identity_inventory(nba_players=None, espn_players=None):
+    """Inventario de candidatos activos de ambas fuentes; no elimina discrepancias.
+
+    La coincidencia de nombre normalizado es provisional. El inventario no
+    convierte un ID ESPN en un ID NBA ni declara verificada una identidad.
+    """
+    if nba_players is None:
+        nba_players = players.get_active_players()
+    if espn_players is None:
+        espn_players = get_espn_rosters()
+
+    nba_rows = get_active_nba_players(nba_players, espn_players)
+    if len({row["id"] for row in nba_rows}) != len(nba_rows):
+        raise RuntimeError("IDs NBA duplicados en el inventario.")
+
+    matched_espn_ids = {
+        row["espn_player_id"] for row in nba_rows
+        if row["espn_player_id"] is not None
+    }
+    espn_ids = [row["espn_id"] for row in espn_players]
+    if any(not value for value in espn_ids) or len(set(espn_ids)) != len(espn_ids):
+        raise RuntimeError("IDs ESPN ausentes o duplicados.")
+
+    inventory = []
+    for row in nba_rows:
+        inventory.append({
+            "nba_player_id": row["id"],
+            "espn_player_id": row["espn_player_id"],
+            "full_name": row["full_name"],
+            "nba_team_id": row["team_id"],
+            "espn_team_id": row["team_source_id"],
+            "team": row["team_name"],
+            "identity_status": (
+                "NAME_MATCH_PENDING_VERIFICATION"
+                if row["espn_player_id"] is not None else "NBA_ONLY"
+            ),
+        })
+
+    team_crosswalk = build_team_crosswalk()
+    for row in espn_players:
+        if row["espn_id"] in matched_espn_ids:
+            continue
+        team = team_crosswalk.get(normalize_name(row["espn_team_name"]))
+        if team is None:
+            raise RuntimeError(f"Equipo ESPN sin correspondencia NBA: {row['espn_team_name']}")
+        inventory.append({
+            "nba_player_id": None,
+            "espn_player_id": row["espn_id"],
+            "full_name": row["name"],
+            "nba_team_id": team["id"],
+            "espn_team_id": row["espn_team_id"],
+            "team": team["full_name"],
+            "identity_status": "ESPN_ONLY",
+        })
+
+    nba_count = sum(row["nba_player_id"] is not None for row in inventory)
+    espn_count = sum(row["espn_player_id"] is not None for row in inventory)
+    if nba_count != len(nba_players) or espn_count != len(espn_players):
+        raise RuntimeError("Se perdieron identidades durante la conciliacion.")
+    return sorted(inventory, key=lambda row: row["full_name"].casefold())
+
+
+def audit_active_identity_inventory():
+    """Solo lectura; imprime balance y todas las discrepancias de identidad."""
+    from collections import Counter
+
+    inventory = build_active_identity_inventory()
+    status = Counter(row["identity_status"] for row in inventory)
+    print("=== INVENTARIO DE JUGADORES ACTIVOS: NBA Y ESPN ===")
+    print("Registros candidatos (union, no total de personas verificadas):", len(inventory))
+    print("IDs NBA conservados:", sum(row["nba_player_id"] is not None for row in inventory))
+    print("IDs ESPN conservados:", sum(row["espn_player_id"] is not None for row in inventory))
+    for key in ("NAME_MATCH_PENDING_VERIFICATION", "NBA_ONLY", "ESPN_ONLY"):
+        print(f"{key}: {status[key]}")
+    for row in inventory:
+        if row["identity_status"] != "NAME_MATCH_PENDING_VERIFICATION":
+            print(f"PENDIENTE: {row['full_name']} | NBA={row['nba_player_id']} "
+                  f"| ESPN={row['espn_player_id']} | {row['identity_status']}")
+    print("Inventario conservado; identidad y disponibilidad requieren validacion.")
+
+
+if __name__ == "__main__":
+    audit_active_identity_inventory()

@@ -6,6 +6,8 @@ on:
       - dev/espn-history-pilot
     paths:
       - AGENTS.md
+      - data/nba_players.py
+      - tests/test_active_identity_inventory.py
       - test_espn_player_history.py
       - .github/workflows/espn-history-test.yml
   workflow_dispatch:
@@ -36,3 +38,6 @@ jobs:
         run: python test_espn_player_history.py --self-test
       - name: ESPN live historical pilot
         run: python -u test_espn_player_history.py
+      - name: Audit full active roster inventory
+        if: ${{ !cancelled() }}
+        run: python -u -m data.nba_players

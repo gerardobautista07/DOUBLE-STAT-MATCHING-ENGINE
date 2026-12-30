@@ -25,14 +25,38 @@ CUTOFF = date(2026, 12, 29)
 ET = ZoneInfo("America/New_York")
 CASES = (
     ("Josh Giddey", "4871145", 2022),
+    ("Josh Giddey", "4871145", 2024),
     ("Josh Giddey", "4871145", 2025),
     ("Josh Giddey", "4871145", 2027),
     ("LeBron James", "1966", 2004),
+    ("LeBron James", "1966", 2018),
     ("LeBron James", "1966", 2027),
 )
 REFERENCE_EVENT = "401910211"
 REFERENCE_PLAYER = "4871145"
 REQUIRED = ("PTS", "REB", "AST")
+
+# Referencias externas fijas solo para conciliar muestras cerradas.
+# No son una fuente operativa ni un certificado de todos los eventos o DD.
+EXPECTED_GAMES = {
+    ("4871145", 2022): {
+        "REGULAR": (54, "https://www.basketball-reference.com/players/g/giddejo01.html"),
+    },
+    ("4871145", 2024): {
+        "REGULAR": (80, "https://www.basketball-reference.com/players/g/giddejo01.html"),
+        "PLAYOFFS": (10, "https://www.statmuse.com/nba/ask/josh-giddey-stats-in-the-2024-playoffs"),
+    },
+    ("4871145", 2025): {
+        "REGULAR": (70, "https://www.basketball.com.au/news/josh-giddey-chicago-bulls-rebuild-tiago-splitter-caleb-wilson"),
+    },
+    ("1966", 2004): {
+        "REGULAR": (79, "https://www.basketball-reference.com/tools/share.fcgi?id=nFXjH"),
+    },
+    ("1966", 2018): {
+        "REGULAR": (82, "https://www.basketball-reference.com/tools/share.fcgi?id=nFXjH"),
+        "PLAYOFFS": (22, "https://www.statmuse.com/nba/ask/lebron-james-2018-playoffs-statlines"),
+    },
+}
 
 
 def fetch_json(url, params):
@@ -99,6 +123,9 @@ def parse_history(payload, season_end, cutoff=CUTOFF):
     for block in types:
         label = str(block.get("displayName") or block.get("name") or "")
         lower = label.lower()
+        if any(marker in lower for marker in ("play-in", "play in", "preseason", "all-star", "all star", "exhibition")):
+            skipped[f"tipo excluido: {label}"] += 1
+            continue
         if "regular season" in lower:
             competition = "REGULAR"
         elif "postseason" in lower or "playoff" in lower:
@@ -163,6 +190,17 @@ def parse_history(payload, season_end, cutoff=CUTOFF):
     return sorted(records.values(), key=lambda row: (row["game_date"], row["event_id"])), skipped
 
 
+def reconcile_game_counts(history, expected):
+    observed = Counter(row["season_type"] for row in history)
+    for competition, (count, source) in expected.items():
+        actual = observed[competition]
+        print(f"CONCILIACION {competition}: recuperados={actual} esperados={count} fuente={source}")
+        if actual != count:
+            raise ValueError(
+                f"Cobertura inconsistente {competition}: {actual} != {count}"
+            )
+
+
 def check_reference_boxscore(history):
     match = [row for row in history if row["event_id"] == REFERENCE_EVENT]
     if len(match) != 1:
@@ -208,6 +246,11 @@ def run_pilot():
             print("Localia:", dict(Counter(row["location"] for row in records)))
             print("Rivales unicos:", len({row["opponent_id"] for row in records}))
             print("Excluidos:", dict(skipped))
+            expected = EXPECTED_GAMES.get((athlete_id, season_end))
+            if expected:
+                reconcile_game_counts(records, expected)
+            else:
+                print("CONCILIACION: pendiente (temporada en curso)")
             if athlete_id == REFERENCE_PLAYER and season_end == 2027:
                 check_reference_boxscore(records)
             print("MUESTRA: OK (cobertura no certificada)")
@@ -255,6 +298,28 @@ class ParserTests(unittest.TestCase):
         data["seasonTypes"][0]["categories"][0]["events"][0]["stats"] = ["15", "", "12"]
         with self.assertRaises(ValueError):
             parse_history(data, 2027)
+
+    def test_playoffs_and_play_in(self):
+        data = self.fixture()
+        event = {"eventId": "c", "stats": ["10", "10", "0"]}
+        data["events"]["c"] = {"gameDate": "2026-12-29", "atVs": "vs", "opponent": {"id": "3"}}
+        data["seasonTypes"].append({
+            "displayName": "2026-27 Postseason",
+            "categories": [{"events": [event]}],
+        })
+        data["seasonTypes"].append({
+            "displayName": "2026-27 Play In Regular Season",
+            "categories": [{"events": [{"eventId": "not-in-metadata"}]}],
+        })
+        rows, skipped = parse_history(data, 2027)
+        self.assertEqual(Counter(row["season_type"] for row in rows), {"REGULAR": 2, "PLAYOFFS": 1})
+        self.assertEqual(skipped["tipo excluido: 2026-27 Play In Regular Season"], 1)
+
+    def test_reconciliation_rejects_missing_game(self):
+        rows, _ = parse_history(self.fixture(), 2027)
+        reconcile_game_counts(rows, {"REGULAR": (2, "fixture")})
+        with self.assertRaises(ValueError):
+            reconcile_game_counts(rows, {"REGULAR": (3, "fixture")})
 
     def test_duplicates(self):
         data = self.fixture()

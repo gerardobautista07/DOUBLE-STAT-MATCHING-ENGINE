@@ -2,7 +2,7 @@
 
 ## Objetivo y alcance
 - Construir un motor de investigación de escenarios futuros de Double Double (DD) NBA, conectando antecedentes deportivos verificables con gematría, fechas y propiedades numéricas. No afirmar capacidad predictiva sin backtesting fuera de muestra.
-- Analizar exclusivamente jugadores activos y sus próximos partidos. Recuperar su historial desde el debut, con límite inicial 2003 (temporada 2003-04); no construir un catálogo histórico de retirados. Si la cobertura es incompleta, declararlo y no presentar totales parciales como totales de carrera.
+- Analizar a TODOS los jugadores NBA activos y sus próximos partidos, no solo una selección. Cada jugador identificado por cualquiera de las fuentes debe aparecer en el inventario y en el balance de cobertura; distinguir verificado, pendiente, sin partido, no disponible y sin coincidencias. Las muestras sirven para pruebas, nunca como límite del análisis final. Recuperar su historial desde el debut, con límite inicial 2003 (temporada 2003-04); no construir un catálogo histórico de retirados. Si la cobertura es incompleta, declararlo y no presentar totales parciales como totales de carrera.
 - Mantener temporada regular y playoffs separados y permitir una consulta combinada explícita. Excluir pretemporada, All-Star y otras competiciones del alcance por defecto; documentar tratamiento de play-in y partidos especiales antes de incorporarlos.
 - DD del proyecto: al menos dos de PTS, REB, AST >= 10; un partido con las tres cuenta como un DD. No analizar puntos, rebotes, asistencias, robos, tapones o TD como mercados o reportes separados. Si se compara contra DD oficial de cinco categorías, distinguir la definición; no mezclar contadores.
 
@@ -28,4 +28,4 @@
 - Avanzar por fases: fuentes y cobertura, historial persistente, consultas DD, gematría/fechas/números, escenarios y grafo, backtesting, reportes diarios.
 - Conservar módulos y pruebas funcionales. Ejecutar `python -m unittest discover -s tests -v` y pruebas nuevas relevantes. Distinguir pruebas simuladas, muestras reales y cobertura demostrada; no declarar éxito sin evidencia.
 - No introducir secretos ni credenciales. No alterar registros históricos en pruebas de conexión. Mantener permisos de workflows mínimos; usar datos de prueba aislados.
-- La fase piloto actual verifica ESPN individual, no importa activos ni crea base de datos aún. No ampliar alcance sin aprobación.
+- La fase piloto verifica ESPN individual, reconciliación de partidos y cobertura del inventario activo; no declara una base de carrera completa ni ejecuta matching de producción todavía.
