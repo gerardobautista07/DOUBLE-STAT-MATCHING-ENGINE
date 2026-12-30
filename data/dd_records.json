@@ -1,0 +1,305 @@
+[
+  {
+    "game_id": "0022600464",
+    "game_date": "2026-12-29",
+    "player_id": 1627826,
+    "player_name": "Ivica Zubac",
+    "team": "IND",
+    "opponent": "LAC",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 11,
+      "REB": 11,
+      "AST": 0,
+      "STL": 0,
+      "BLK": 0
+    }
+  },
+  {
+    "game_id": "0022600470",
+    "game_date": "2026-12-29",
+    "player_id": 1629029,
+    "player_name": "Luka Dončić",
+    "team": "LAL",
+    "opponent": "HOU",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "AST"
+    ],
+    "statistics": {
+      "PTS": 40,
+      "REB": 3,
+      "AST": 10,
+      "STL": 2,
+      "BLK": 0
+    }
+  },
+  {
+    "game_id": "0022600462",
+    "game_date": "2026-12-29",
+    "player_id": 1629651,
+    "player_name": "Nic Claxton",
+    "team": "CHI",
+    "opponent": "ATL",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 12,
+      "REB": 10,
+      "AST": 5,
+      "STL": 0,
+      "BLK": 1
+    }
+  },
+  {
+    "game_id": "0022600463",
+    "game_date": "2026-12-29",
+    "player_id": 1629675,
+    "player_name": "Naz Reid",
+    "team": "CHA",
+    "opponent": "ORL",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 20,
+      "REB": 10,
+      "AST": 5,
+      "STL": 2,
+      "BLK": 3
+    }
+  },
+  {
+    "game_id": "0022600462",
+    "game_date": "2026-12-29",
+    "player_id": 1630581,
+    "player_name": "Josh Giddey",
+    "team": "CHI",
+    "opponent": "ATL",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB",
+      "AST"
+    ],
+    "statistics": {
+      "PTS": 15,
+      "REB": 11,
+      "AST": 12,
+      "STL": 0,
+      "BLK": 1
+    }
+  },
+  {
+    "game_id": "0022600462",
+    "game_date": "2026-12-29",
+    "player_id": 1630700,
+    "player_name": "Dyson Daniels",
+    "team": "ATL",
+    "opponent": "CHI",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 18,
+      "REB": 15,
+      "AST": 7,
+      "STL": 5,
+      "BLK": 1
+    }
+  },
+  {
+    "game_id": "0022600470",
+    "game_date": "2026-12-29",
+    "player_id": 1631117,
+    "player_name": "Walker Kessler",
+    "team": "LAL",
+    "opponent": "HOU",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 13,
+      "REB": 14,
+      "AST": 3,
+      "STL": 0,
+      "BLK": 3
+    }
+  },
+  {
+    "game_id": "0022600462",
+    "game_date": "2026-12-29",
+    "player_id": 1641824,
+    "player_name": "Matas Buzelis",
+    "team": "CHI",
+    "opponent": "ATL",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 14,
+      "REB": 10,
+      "AST": 3,
+      "STL": 1,
+      "BLK": 0
+    }
+  },
+  {
+    "game_id": "0022600468",
+    "game_date": "2026-12-29",
+    "player_id": 1642270,
+    "player_name": "Donovan Clingan",
+    "team": "POR",
+    "opponent": "BKN",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 13,
+      "REB": 16,
+      "AST": 1,
+      "STL": 0,
+      "BLK": 2
+    }
+  },
+  {
+    "game_id": "0022600467",
+    "game_date": "2026-12-29",
+    "player_id": 1642276,
+    "player_name": "Kel'el Ware",
+    "team": "MIL",
+    "opponent": "OKC",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 17,
+      "REB": 10,
+      "AST": 4,
+      "STL": 0,
+      "BLK": 1
+    }
+  },
+  {
+    "game_id": "0022600465",
+    "game_date": "2026-12-29",
+    "player_id": 1642843,
+    "player_name": "Cooper Flagg",
+    "team": "DAL",
+    "opponent": "MIA",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB",
+      "AST"
+    ],
+    "statistics": {
+      "PTS": 39,
+      "REB": 11,
+      "AST": 10,
+      "STL": 3,
+      "BLK": 3
+    }
+  },
+  {
+    "game_id": "0022600467",
+    "game_date": "2026-12-29",
+    "player_id": 1643530,
+    "player_name": "Aday Mara",
+    "team": "OKC",
+    "opponent": "MIL",
+    "location": "HOME",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 13,
+      "REB": 11,
+      "AST": 3,
+      "STL": 0,
+      "BLK": 2
+    }
+  },
+  {
+    "game_id": "0022600464",
+    "game_date": "2026-12-29",
+    "player_id": 203932,
+    "player_name": "Aaron Gordon",
+    "team": "LAC",
+    "opponent": "IND",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 21,
+      "REB": 10,
+      "AST": 1,
+      "STL": 0,
+      "BLK": 0
+    }
+  },
+  {
+    "game_id": "0022600469",
+    "game_date": "2026-12-29",
+    "player_id": 203954,
+    "player_name": "Joel Embiid",
+    "team": "PHI",
+    "opponent": "SAC",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB"
+    ],
+    "statistics": {
+      "PTS": 18,
+      "REB": 11,
+      "AST": 1,
+      "STL": 0,
+      "BLK": 1
+    }
+  },
+  {
+    "game_id": "0022600469",
+    "game_date": "2026-12-29",
+    "player_id": 2544,
+    "player_name": "LeBron James",
+    "team": "PHI",
+    "opponent": "SAC",
+    "location": "AWAY",
+    "dd_categories": [
+      "PTS",
+      "REB",
+      "AST"
+    ],
+    "statistics": {
+      "PTS": 16,
+      "REB": 10,
+      "AST": 11,
+      "STL": 3,
+      "BLK": 0
+    }
+  }
+]
