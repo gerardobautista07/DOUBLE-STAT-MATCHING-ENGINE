@@ -11,17 +11,27 @@ from data.nba_players import (
 def main():
     print("DESCARGANDO Y CONSTRUYENDO CATALOGO...")
 
-    players = get_active_nba_players()
-    catalog = build_active_player_catalog(players)
-    validation = validate_active_player_catalog(players)
+    # Una sola descarga de los jugadores y rosters.
+    active_players = get_active_nba_players()
+
+    # Una sola construcción del catálogo gemátrico.
+    catalog = build_active_player_catalog(active_players)
+
+    # Reutiliza los jugadores y el catálogo existentes.
+    validation = validate_active_player_catalog(
+        active_players,
+        catalog,
+    )
 
     matched = [
-        player for player in players
+        player
+        for player in active_players
         if player["roster_match_status"] == "matched"
     ]
 
     unmatched = [
-        player for player in players
+        player
+        for player in active_players
         if player["roster_match_status"] == "unmatched"
     ]
 
@@ -31,21 +41,28 @@ def main():
     )
 
     print("\n========== CATALOGO ==========")
-    print("JUGADORES NBA:", len(players))
+    print("JUGADORES NBA:", len(active_players))
     print("COINCIDENCIAS ESPN:", len(matched))
     print("SIN EQUIPO ASIGNADO:", len(unmatched))
     print("EQUIPOS NBA:", len(team_counts))
     print("ENTRADAS GEMATRICAS:", len(catalog))
 
     print("\n========== DISTRIBUCION ==========")
+
     for abbreviation, count in sorted(team_counts.items()):
         print(abbreviation, "|", count)
 
     print("\n========== JUGADORES SIN EQUIPO ==========")
+
     for player in unmatched:
-        print(player["id"], "|", player["full_name"])
+        print(
+            player["id"],
+            "|",
+            player["full_name"],
+        )
 
     print("\n========== VALIDACION ==========")
+
     for key, value in validation.items():
         print(f"{key}: {value}")
 
