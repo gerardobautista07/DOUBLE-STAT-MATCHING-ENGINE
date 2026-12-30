@@ -1,23 +1,29 @@
-
 from nba_api.live.nba.endpoints import boxscore
 
 
 def main():
-    game_id = "0021701224"
+    game_id = "0022600462"
 
-    print("PROBANDO BOX SCORE HISTÓRICO")
-    print("GAME ID:", game_id)
+    response = boxscore.BoxScore(game_id)
+    game = response.game.get_dict()
 
-    try:
-        response = boxscore.BoxScore(game_id)
-        game = response.game.get_dict()
+    print("GAME:", game.get("gameId"))
+    print("FECHA:", game.get("gameEt"))
 
-        print("PARTIDO:", game.get("gameId"))
-        print("FECHA:", game.get("gameEt"))
-        print("ESTADO:", game.get("gameStatusText"))
+    for key in ("homeTeam", "awayTeam"):
+        team = game.get(key, {})
 
-    except Exception as error:
-        print("ERROR:", error)
+        print("\n", key)
+        print("TEAM ID:", team.get("teamId"))
+        print("TRICODE:", team.get("teamTricode"))
+        print("TEAM NAME:", team.get("teamName"))
+
+        for player in team.get("players", []):
+            print(
+                player.get("personId"),
+                player.get("name"),
+                player.get("teamId"),
+            )
 
 
 if __name__ == "__main__":
