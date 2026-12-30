@@ -12,17 +12,23 @@ SAMPLE_PLAYERS = [
         "first_name": "Anthony",
         "last_name": "Edwards",
         "team_id": 1610612739,
-        "team_name": "Cleveland Cavaliers",
-        "team_abbreviation": "CLE",
+        "team_name": "Minnesota Timberwolves",
+        "team_abbreviation": "MIN",
+        "team_source_id": "16",
+        "team_source_name": "Minnesota Timberwolves",
+        "roster_match_status": "matched",
     },
     {
         "id": 1628983,
         "full_name": "Shai Gilgeous-Alexander",
         "first_name": "Shai",
         "last_name": "Gilgeous-Alexander",
-        "team_id": 1610612760,
-        "team_name": "Oklahoma City Thunder",
-        "team_abbreviation": "OKC",
+        "team_id": None,
+        "team_name": None,
+        "team_abbreviation": None,
+        "team_source_id": None,
+        "team_source_name": None,
+        "roster_match_status": "unmatched",
     },
 ]
 
@@ -34,16 +40,16 @@ class TestNBAPlayers(unittest.TestCase):
         return_value=SAMPLE_PLAYERS,
     )
     def test_active_players_are_loaded(self, mock_players):
-        players = nba_players.get_active_nba_players()
+        result = nba_players.get_active_nba_players()
 
-        self.assertEqual(len(players), 2)
+        self.assertEqual(len(result), 2)
         mock_players.assert_called_once()
 
     @patch(
         "data.nba_players.get_active_nba_players",
         return_value=SAMPLE_PLAYERS,
     )
-    def test_catalog_contains_all_active_players(self, mock_players):
+    def test_catalog_preserves_all_player_ids(self, mock_players):
         catalog = nba_players.build_active_player_catalog()
 
         catalog_ids = {
@@ -51,12 +57,35 @@ class TestNBAPlayers(unittest.TestCase):
             for item in catalog
         }
 
-        player_ids = {
+        expected_ids = {
             player["id"]
             for player in SAMPLE_PLAYERS
         }
 
-        self.assertEqual(catalog_ids, player_ids)
+        self.assertEqual(catalog_ids, expected_ids)
+
+    @patch(
+        "data.nba_players.get_active_nba_players",
+        return_value=SAMPLE_PLAYERS,
+    )
+    def test_unmatched_player_is_preserved(self, mock_players):
+        catalog = nba_players.build_active_player_catalog()
+
+        unmatched = [
+            item
+            for item in catalog
+            if item["player_id"] == 1628983
+        ]
+
+        self.assertTrue(unmatched)
+
+        for item in unmatched:
+            self.assertIsNone(item["team_id"])
+            self.assertIsNone(item["team"])
+            self.assertEqual(
+                item["roster_match_status"],
+                "unmatched",
+            )
 
     @patch(
         "data.nba_players.get_active_nba_players",
@@ -76,11 +105,31 @@ class TestNBAPlayers(unittest.TestCase):
         catalog = nba_players.build_active_player_catalog()
 
         combinations = [
-            item for item in catalog
+            item
+            for item in catalog
             if item["type"] == "full_name_plus_dd"
         ]
 
         self.assertEqual(len(combinations), 2)
+
+    @patch(
+        "data.nba_players.get_active_nba_players",
+        return_value=SAMPLE_PLAYERS,
+    )
+    def test_matched_player_keeps_nba_team_id(self, mock_players):
+        catalog = nba_players.build_active_player_catalog()
+
+        anthony = [
+            item
+            for item in catalog
+            if item["player_id"] == 1630173
+        ]
+
+        self.assertTrue(anthony)
+
+        for item in anthony:
+            self.assertEqual(item["team_id"], 1610612739)
+            self.assertEqual(item["team_abbreviation"], "MIN")
 
     @patch(
         "data.nba_players.get_active_nba_players",
@@ -91,7 +140,10 @@ class TestNBAPlayers(unittest.TestCase):
 
         self.assertFalse(result["valid"])
         self.assertEqual(result["active_players"], 2)
-        self.assertEqual(result["teams"], 2)
+        self.assertEqual(result["matched_players"], 1)
+        self.assertEqual(result["unassigned_players"], 1)
+        self.assertEqual(result["teams"], 1)
+        self.assertEqual(result["duplicate_player_ids"], 0)
 
 
 if __name__ == "__main__":
