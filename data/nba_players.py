@@ -17,8 +17,11 @@ ESPN_BASE_URL = (
 
 
 def normalize_name(name):
-    """Normaliza nombres para realizar cruces sin acentos ni sufijos."""
-    name = unicodedata.normalize("NFKD", str(name).casefold())
+    """Normaliza nombres eliminando acentos, espacios y sufijos."""
+    name = unicodedata.normalize(
+        "NFKD",
+        str(name).casefold(),
+    )
 
     name = "".join(
         char
@@ -36,7 +39,7 @@ def normalize_name(name):
 
 
 def get_espn_rosters():
-    """Descarga los rosters actuales de los 30 equipos ESPN."""
+    """Descarga los rosters de los 30 equipos de ESPN."""
     response = requests.get(
         f"{ESPN_BASE_URL}/teams",
         timeout=30,
@@ -49,7 +52,8 @@ def get_espn_rosters():
 
     if len(teams_data) != 30:
         raise RuntimeError(
-            f"Se esperaban 30 equipos ESPN; recibidos: {len(teams_data)}"
+            f"Se esperaban 30 equipos ESPN; "
+            f"recibidos: {len(teams_data)}"
         )
 
     records = []
@@ -58,7 +62,6 @@ def get_espn_rosters():
 
     for item in teams_data:
         team = item["team"]
-
         espn_team_id = str(team["id"])
 
         if espn_team_id in seen_team_ids:
@@ -111,7 +114,10 @@ def get_espn_rosters():
 
 
 def build_team_crosswalk():
-    """Relaciona nombres ESPN con los IDs oficiales de equipos NBA."""
+    """
+    Relaciona nombres ESPN con los IDs oficiales de equipos NBA.
+    Las equivalencias se declaran explícitamente.
+    """
     nba_teams = teams.get_teams()
 
     crosswalk = {}
@@ -121,12 +127,33 @@ def build_team_crosswalk():
 
         if key in crosswalk:
             raise RuntimeError(
-                f"Nombre de equipo NBA duplicado: {team['full_name']}"
+                f"Nombre de equipo NBA duplicado: "
+                f"{team['full_name']}"
             )
 
         crosswalk[key] = team
 
-    if len(crosswalk) != 30:
+    aliases = {
+        "LA Clippers": "Los Angeles Clippers",
+    }
+
+    for alias, official_name in aliases.items():
+        alias_key = normalize_name(alias)
+        official_key = normalize_name(official_name)
+
+        if official_key not in crosswalk:
+            raise RuntimeError(
+                f"No existe el equipo NBA oficial: {official_name}"
+            )
+
+        crosswalk[alias_key] = crosswalk[official_key]
+
+    official_team_ids = {
+        team["id"]
+        for team in nba_teams
+    }
+
+    if len(official_team_ids) != 30:
         raise RuntimeError(
             "El catálogo oficial NBA no contiene 30 equipos únicos."
         )
@@ -138,7 +165,8 @@ def get_active_nba_players():
     """
     Usa NBA como fuente de identidad y ESPN como fuente de equipo.
 
-    Los jugadores NBA sin coincidencia se conservan con equipo pendiente.
+    Conserva todos los jugadores activos NBA.
+    Si no existe una coincidencia ESPN, deja el equipo pendiente.
     """
     nba_players = players.get_active_players()
     espn_players = get_espn_rosters()
@@ -172,13 +200,8 @@ def get_active_nba_players():
 
     for key, player in nba_by_name.items():
         full_name = player["full_name"]
-        name_parts = full_name.split()
-
-        if not name_parts:
-            continue
 
         espn_player = espn_by_name.get(key)
-
         team_data = None
 
         if espn_player:
@@ -235,7 +258,7 @@ def get_active_nba_players():
 
 
 def build_active_player_catalog(active_players=None):
-    """Genera variantes y valores gemátricos de cada jugador activo."""
+    """Genera expresiones y valores gemátricos de cada jugador."""
     if active_players is None:
         active_players = get_active_nba_players()
 
@@ -267,10 +290,15 @@ def build_active_player_catalog(active_players=None):
             catalog.append({
                 "player_id": player["id"],
                 "player": full_name,
-                "team_id": player["team_id"],
-                "team": player["team_name"],
-                "team_abbreviation": player["team_abbreviation"],
-                "roster_match_status": player["roster_match_status"],
+                "team_id": player.get("team_id"),
+                "team": player.get("team_name"),
+                "team_abbreviation": player.get(
+                    "team_abbreviation"
+                ),
+                "roster_match_status": player.get(
+                    "roster_match_status",
+                    "unknown",
+                ),
                 "expression": expression,
                 "type": expression_type,
                 "gematria": calculate_gematria(expression),
@@ -280,6 +308,7 @@ def build_active_player_catalog(active_players=None):
 
 
 def validate_active_player_catalog():
+    """Valida integridad del catálogo de jugadores y equipos."""
     active_players = get_active_nba_players()
     catalog = build_active_player_catalog(active_players)
 
@@ -304,7 +333,9 @@ def validate_active_player_catalog():
         "active_players": len(active_players),
         "catalog_entries": len(catalog),
         "teams": len(assigned_teams),
-        "matched_players": len(active_players) - len(unmatched_players),
+        "matched_players": (
+            len(active_players) - len(unmatched_players)
+        ),
         "unassigned_players": len(unmatched_players),
         "duplicate_player_ids": (
             len(player_ids) - len(set(player_ids))
