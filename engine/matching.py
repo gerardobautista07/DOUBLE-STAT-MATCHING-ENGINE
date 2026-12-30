@@ -1,12 +1,26 @@
-from engine.milestones import build_milestones
+from engine.milestones import (
+    build_milestones,
+    build_game_milestones,
+)
 from engine.gematria import calculate_gematria
+from engine.dates import date_analysis
 
 
 def match_player(player: dict) -> dict:
     milestones = build_milestones(player)
+    game_milestones = build_game_milestones(player)
 
-    player_name = calculate_gematria(player["player_name"])
-    double_double = calculate_gematria("DOUBLE DOUBLE")
+    player_name = calculate_gematria(
+        player["player_name"]
+    )
+
+    double_double = calculate_gematria(
+        "DOUBLE DOUBLE"
+    )
+
+    revelation = calculate_gematria(
+        "REVELATION"
+    )
 
     matches = []
 
@@ -23,7 +37,7 @@ def match_player(player: dict) -> dict:
             if milestone["current_dd"] == player_value:
                 matches.append({
                     "category": milestone["category"],
-                    "type": "CURRENT_EXACT",
+                    "type": "PLAYER_NAME_CURRENT_EXACT",
                     "cipher": cipher,
                     "dd_value": milestone["current_dd"],
                     "gematria_value": player_value,
@@ -32,7 +46,7 @@ def match_player(player: dict) -> dict:
             if milestone["next_milestone"] == player_value:
                 matches.append({
                     "category": milestone["category"],
-                    "type": "NEXT_MILESTONE",
+                    "type": "PLAYER_NAME_NEXT_EXACT",
                     "cipher": cipher,
                     "dd_value": milestone["next_milestone"],
                     "gematria_value": player_value,
@@ -41,7 +55,7 @@ def match_player(player: dict) -> dict:
             if milestone["current_dd"] == target:
                 matches.append({
                     "category": milestone["category"],
-                    "type": "DOUBLE_DOUBLE_EXACT",
+                    "type": "DOUBLE_DOUBLE_CURRENT_EXACT",
                     "cipher": cipher,
                     "dd_value": milestone["current_dd"],
                     "gematria_value": target,
@@ -50,16 +64,31 @@ def match_player(player: dict) -> dict:
             if milestone["next_milestone"] == target:
                 matches.append({
                     "category": milestone["category"],
-                    "type": "DOUBLE_DOUBLE_NEXT",
+                    "type": "DOUBLE_DOUBLE_NEXT_EXACT",
                     "cipher": cipher,
                     "dd_value": milestone["next_milestone"],
                     "gematria_value": target,
                 })
 
+    date_context = None
+
+    if all(
+        field in player
+        for field in ("birth_date", "debut_date", "as_of_date")
+    ):
+        date_context = date_analysis(
+            player["birth_date"],
+            player["debut_date"],
+            player["as_of_date"],
+        )
+
     return {
         "player_name": player["player_name"],
         "player_gematria": player_name,
         "double_double_gematria": double_double,
+        "revelation_gematria": revelation,
         "milestones": milestones,
+        "game_milestones": game_milestones,
+        "date_analysis": date_context,
         "matches": matches,
     }
