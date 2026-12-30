@@ -1,0 +1,57 @@
+import unittest
+from datetime import date
+
+from data.validation import validate_player_record
+from engine.dates import date_analysis
+from engine.milestones import build_milestones
+
+
+class TestDDEngine(unittest.TestCase):
+
+    def setUp(self):
+        self.player = {
+            "player_id": "test001",
+            "player_name": "Test Player",
+            "as_of_date": "2026-12-29",
+            "career_dd": 117,
+            "season_dd": 10,
+            "home_dd": 60,
+            "away_dd": 57,
+            "opponent_dd": 5,
+            "last_dd_date": "2026-12-20",
+            "birth_date": "2000-01-15",
+            "debut_date": "2018-10-20",
+        }
+
+    def test_valid_player_record(self):
+        result = validate_player_record(self.player)
+        self.assertEqual(result["career_dd"], 117)
+
+    def test_next_milestone(self):
+        results = build_milestones(self.player)
+        career = next(
+            item for item in results
+            if item["category"] == "career_dd"
+        )
+        self.assertEqual(career["next_milestone"], 118)
+        self.assertIn("Ordinal", career["exact_matches"])
+
+    def test_date_analysis(self):
+        result = date_analysis(
+            "2000-01-15",
+            "2018-10-20",
+            "2026-12-29"
+        )
+        self.assertEqual(result["age_years"], 26)
+        self.assertEqual(result["debut_years"], 8)
+
+    def test_invalid_negative_dd(self):
+        player = self.player.copy()
+        player["career_dd"] = -1
+
+        with self.assertRaises(ValueError):
+            validate_player_record(player)
+
+
+if __name__ == "__main__":
+    unittest.main()
