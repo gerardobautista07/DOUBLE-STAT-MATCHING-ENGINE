@@ -201,6 +201,193 @@ def reconcile_game_counts(history, expected):
             )
 
 
+
+def season_identity(season):
+    """Extrae año y tipo de temporada sin inferirlos a partir de la fecha."""
+    if not isinstance(season, dict):
+        raise ValueError("Temporada ESPN sin metadatos.")
+    kind = season.get("type")
+    if isinstance(kind, dict):
+        kind = kind.get("type") or kind.get("id")
+    return str(season.get("year") or ""), str(kind or "")
+
+
+def event_context(event_id, competition, team_id):
+    """Contexto verificable de un encuentro finalizado, desde ESPN."""
+    if competition.get("id") is not None and str(competition["id"]) != event_id:
+        raise ValueError(f"ID de competición inconsistente: {event_id}")
+    status = competition.get("status", {}).get("type", {})
+    if status.get("completed") is not True:
+        raise ValueError(f"Partido no finalizado: {event_id}")
+    if status.get("name") and status["name"] not in ("STATUS_FINAL", "STATUS_FINAL_OVERTIME"):
+        raise ValueError(f"Estado no final: {event_id}: {status['name']}")
+    competitors = competition.get("competitors", [])
+    if len(competitors) != 2:
+        raise ValueError(f"Equipos incompletos: {event_id}")
+    by_id = {}
+    for entry in competitors:
+        team = entry.get("team") or {}
+        key = str(team.get("id") or entry.get("id") or "")
+        if not key or key in by_id:
+            raise ValueError(f"ID de equipo ausente o duplicado: {event_id}")
+        by_id[key] = entry
+    if team_id not in by_id:
+        raise ValueError(f"Equipo histórico ausente: {event_id}")
+    own = by_id[team_id]
+    opponent_id = next(key for key in by_id if key != team_id)
+    rival = by_id[opponent_id]
+    location = location_from(own)
+    if location_from(rival) == location:
+        raise ValueError(f"Localía contradictoria: {event_id}")
+    opponent = rival.get("team") or {}
+    timestamp = competition.get("date")
+    return {
+        "event_id": event_id,
+        "game_date": game_date_et(timestamp).isoformat(),
+        "game_timestamp": timestamp,
+        "season_type": "REGULAR",
+        "team_id": team_id,
+        "opponent_id": opponent_id,
+        "opponent": opponent.get("abbreviation") or opponent.get("displayName"),
+        "location": location,
+    }
+
+
+def parse_regular_schedule(payload, team_id, season_end, cutoff, expected_count):
+    """Exige un calendario completo, regular y finalizado para una temporada cerrada."""
+    team_id = str(team_id)
+    if str((payload.get("team") or {}).get("id") or "") != team_id:
+        raise ValueError("El calendario no identifica al equipo solicitado.")
+    if season_identity(payload.get("season")) != (str(season_end), "2"):
+        raise ValueError("Calendario de temporada incorrecta.")
+    events = payload.get("events")
+    if not isinstance(events, list):
+        raise ValueError("Calendario sin eventos.")
+    schedule = {}
+    for event in events:
+        event_id = str(event.get("id") or "")
+        if not event_id or event_id in schedule:
+            raise ValueError("ID de evento ausente o duplicado en calendario.")
+        if event.get("season") is not None:
+            if season_identity(event["season"]) != (str(season_end), "2"):
+                raise ValueError(f"Evento fuera de temporada regular: {event_id}")
+        competitions = event.get("competitions", [])
+        if len(competitions) != 1:
+            raise ValueError(f"Competición ambigua: {event_id}")
+        competition = dict(competitions[0])
+        competition.setdefault("date", event.get("date"))
+        context = event_context(event_id, competition, team_id)
+        day = date.fromisoformat(context["game_date"])
+        if not date(season_end - 1, 7, 1) <= day <= min(cutoff, date(season_end, 9, 30)):
+            raise ValueError(f"Evento fuera del corte: {event_id}")
+        schedule[event_id] = context
+    if len(schedule) != expected_count:
+        raise ValueError(f"Calendario incompleto: {len(schedule)} != {expected_count}")
+    return schedule
+
+
+def verify_event_context(actual, expected):
+    for field in ("event_id", "game_date", "season_type", "opponent_id", "location"):
+        if actual.get(field) != expected.get(field):
+            raise ValueError(f"Conflicto de {field} en evento {expected['event_id']}")
+    if "team_id" in actual and actual["team_id"] != expected["team_id"]:
+        raise ValueError(f"Conflicto de equipo en evento {expected['event_id']}")
+
+
+def recover_boxscore(summary, context, athlete_id, season_end):
+    """Verifica identidad, competición y presencia; nunca supone que ausente es DNP."""
+    event_id = context["event_id"]
+    header = summary.get("header") or {}
+    if str(header.get("id") or "") != event_id:
+        raise ValueError(f"Box Score de otro evento: {event_id}")
+    if season_identity(header.get("season")) != (str(season_end), "2"):
+        raise ValueError(f"Box Score de otra temporada: {event_id}")
+    competitions = header.get("competitions", [])
+    if len(competitions) != 1:
+        raise ValueError(f"Box Score sin competición única: {event_id}")
+    actual = event_context(event_id, competitions[0], context["team_id"])
+    verify_event_context(actual, context)
+    teams = summary.get("boxscore", {}).get("players", [])
+    ids = [str((team.get("team") or {}).get("id") or "") for team in teams]
+    if len(ids) != 2 or set(ids) != {context["team_id"], context["opponent_id"]}:
+        raise ValueError(f"Box Score sin los dos equipos esperados: {event_id}")
+    matches = []
+    for team, team_id in zip(teams, ids):
+        for group in team.get("statistics", []):
+            labels = group.get("labels", [])
+            if not all(field in labels for field in REQUIRED):
+                continue
+            for row in group.get("athletes", []):
+                if str(row.get("athlete", {}).get("id") or "") == str(athlete_id):
+                    matches.append((team_id, labels, row))
+    if len(matches) != 1:
+        raise ValueError(f"Jugador ausente o duplicado en Box Score: {event_id}")
+    team_id, labels, row = matches[0]
+    if team_id != context["team_id"]:
+        raise ValueError(f"Jugador en equipo inesperado: {event_id}")
+    if row.get("didNotPlay") is True or row.get("played") is False:
+        raise ValueError(f"DNP explícito; no se puede completar como partido jugado: {event_id}")
+    return {
+        **context,
+        "season_end": season_end,
+        "espn_player_id": str(athlete_id),
+        "dd": dd_from_stats(labels, row.get("stats")),
+        "source": "ESPN_BOXSCORE",
+    }
+
+
+def reconcile_full_team_season(history, schedule, athlete_id, season_end, fetch_summary):
+    """Solo para un jugador documentado con todos los partidos de ese equipo.
+
+    No generalizar a jugadores con lesiones o traspasos sin verificar participación.
+    """
+    known = {}
+    other = []
+    for record in history:
+        event_id = record["event_id"]
+        if record["season_type"] != "REGULAR":
+            if event_id in schedule:
+                raise ValueError(f"Evento regular clasificado como otro tipo: {event_id}")
+            other.append(record)
+            continue
+        if event_id not in schedule or event_id in known:
+            raise ValueError(f"Evento del historial no conciliable: {event_id}")
+        context = schedule[event_id]
+        verify_event_context(record, context)
+        known[event_id] = {
+            **record, **context, "source": "ESPN_GAMELOG",
+            "season_end": season_end, "espn_player_id": str(athlete_id),
+        }
+    missing = sorted(set(schedule) - set(known), key=lambda key: (schedule[key]["game_date"], key))
+    print(f"CALENDARIO: {len(schedule)} eventos; historial: {len(known)}; faltantes: {len(missing)}")
+    recovered = []
+    for event_id in missing:
+        row = recover_boxscore(fetch_summary(event_id), schedule[event_id], athlete_id, season_end)
+        recovered.append(row)
+        known[event_id] = row
+        print(f"RECUPERADO: {event_id} | {row['game_date']} | rival={row['opponent']} | {row['location']} | DD={row['dd']}", flush=True)
+    result = sorted([*known.values(), *other], key=lambda row: (row["game_date"], row["event_id"]))
+    if len({row["event_id"] for row in result}) != len(result):
+        raise ValueError("Eventos duplicados después de recuperación.")
+    return result, recovered
+
+
+def repair_lebron_2018(records):
+    # Caso piloto documentado: 82 partidos con Cleveland, único equipo esa temporada.
+    # No se hardcodean IDs de partidos ni resultados.
+    team_id = "5"
+    schedule = parse_regular_schedule(
+        fetch_json(f"{SITE_BASE}/teams/{team_id}/schedule", {"season": 2018, "seasontype": 2}),
+        team_id, 2018, CUTOFF, 82,
+    )
+    def fetch_summary(event_id):
+        time.sleep(0.6)
+        return fetch_json(f"{SITE_BASE}/summary", {"event": event_id})
+    result, recovered = reconcile_full_team_season(records, schedule, "1966", 2018, fetch_summary)
+    print(f"RECUPERACIÓN: {len(recovered)} partidos, {sum(row['dd'] for row in recovered)} DD")
+    return result
+
+
 def check_reference_boxscore(history):
     match = [row for row in history if row["event_id"] == REFERENCE_EVENT]
     if len(match) != 1:
@@ -237,6 +424,8 @@ def run_pilot():
                 for block in data.get("seasonTypes", [])
             ])
             records, skipped = parse_history(data, season_end)
+            if athlete_id == "1966" and season_end == 2018:
+                records = repair_lebron_2018(records)
             print("Primer partido recuperado:", records[0]["game_date"])
             print("Ultimo partido recuperado:", records[-1]["game_date"])
             for competition in ("REGULAR", "PLAYOFFS"):
@@ -337,6 +526,102 @@ class ParserTests(unittest.TestCase):
         rows, skipped = parse_history(self.fixture(), 2027, date(2026, 12, 28))
         self.assertEqual(len(rows), 1)
         self.assertEqual(skipped["posterior al corte"], 1)
+
+
+
+class RecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.season = {"year": 2018, "type": 2}
+        self.team = {"id": "5", "abbreviation": "CLE"}
+        self.opponent = {"id": "2", "abbreviation": "BOS"}
+        self.events = [
+            {"id": event_id, "date": day, "season": self.season, "competitions": [{
+                "id": event_id, "date": day,
+                "status": {"type": {"completed": True, "name": "STATUS_FINAL"}},
+                "competitors": [
+                    {"team": self.team, "homeAway": "home"},
+                    {"team": self.opponent, "homeAway": "away"},
+                ],
+            }]}
+            for event_id, day in (("a", "2017-10-18T00:00:00Z"), ("b", "2017-10-20T00:00:00Z"),
+                                  ("c", "2017-10-22T00:00:00Z"))
+        ]
+
+    def schedule(self):
+        return parse_regular_schedule(
+            {"team": self.team, "season": self.season, "events": self.events},
+            "5", 2018, CUTOFF, 3,
+        )
+
+    def summary(self, event_id, dd=1):
+        event = next(event for event in self.events if event["id"] == event_id)
+        return {
+            "header": {"id": event_id, "season": self.season, "competitions": event["competitions"]},
+            "boxscore": {"players": [
+                {"team": self.team, "statistics": [{"labels": ["PTS", "REB", "AST"],
+                    "athletes": [{"athlete": {"id": "1966"}, "stats": ["20", "11" if dd else "9", "5"]}]}]},
+                {"team": self.opponent, "statistics": []},
+            ]},
+        }
+
+    def test_recovers_dd_and_no_dd_with_provenance(self):
+        schedule = self.schedule()
+        rows, recovered = reconcile_full_team_season(
+            [{**schedule["a"], "dd": 0}], schedule, "1966", 2018,
+            lambda event_id: self.summary(event_id, int(event_id == "b")),
+        )
+        self.assertEqual([row["dd"] for row in rows], [0, 1, 0])
+        self.assertEqual([row["event_id"] for row in recovered], ["b", "c"])
+        self.assertEqual([row["source"] for row in rows], ["ESPN_GAMELOG", "ESPN_BOXSCORE", "ESPN_BOXSCORE"])
+        self.assertEqual(rows[1]["espn_player_id"], "1966")
+        self.assertEqual(rows[1]["team_id"], "5")
+        self.assertEqual(rows[1]["game_date"], "2017-10-19")
+
+    def test_incomplete_schedule(self):
+        self.events.pop()
+        with self.assertRaisesRegex(ValueError, "Calendario incompleto"):
+            self.schedule()
+
+    def test_nonfinal_schedule(self):
+        self.events[0]["competitions"][0]["status"]["type"]["completed"] = False
+        with self.assertRaisesRegex(ValueError, "no finalizado"):
+            self.schedule()
+
+    def test_conflicting_log(self):
+        schedule = self.schedule()
+        with self.assertRaisesRegex(ValueError, "Conflicto"):
+            reconcile_full_team_season(
+                [{**schedule["a"], "location": "AWAY", "dd": 1}], schedule,
+                "1966", 2018, self.summary,
+            )
+
+    def test_rejects_missing_player(self):
+        summary = self.summary("b")
+        summary["boxscore"]["players"][0]["statistics"][0]["athletes"] = []
+        with self.assertRaisesRegex(ValueError, "ausente o duplicado"):
+            recover_boxscore(summary, self.schedule()["b"], "1966", 2018)
+
+    def test_rejects_dnp(self):
+        summary = self.summary("b")
+        summary["boxscore"]["players"][0]["statistics"][0]["athletes"][0]["didNotPlay"] = True
+        with self.assertRaisesRegex(ValueError, "DNP"):
+            recover_boxscore(summary, self.schedule()["b"], "1966", 2018)
+
+    def test_rejects_wrong_event(self):
+        with self.assertRaisesRegex(ValueError, "otro evento"):
+            recover_boxscore(self.summary("a"), self.schedule()["b"], "1966", 2018)
+
+    def test_rejects_wrong_season(self):
+        summary = self.summary("b")
+        summary["header"]["season"] = {"year": 2018, "type": 3}
+        with self.assertRaisesRegex(ValueError, "otra temporada"):
+            recover_boxscore(summary, self.schedule()["b"], "1966", 2018)
+
+    def test_rejects_incomplete_stats(self):
+        summary = self.summary("b")
+        summary["boxscore"]["players"][0]["statistics"][0]["athletes"][0]["stats"] = ["20", "", "5"]
+        with self.assertRaisesRegex(ValueError, "Valor invalido"):
+            recover_boxscore(summary, self.schedule()["b"], "1966", 2018)
 
 
 if __name__ == "__main__":
