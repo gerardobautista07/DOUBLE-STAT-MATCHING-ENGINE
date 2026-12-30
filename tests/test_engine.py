@@ -52,6 +52,26 @@ class TestDDEngine(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_player_record(player)
 
+    def test_double_double_gematria(self):
+        from engine.gematria import calculate_gematria
+
+        result = calculate_gematria("DOUBLE DOUBLE")
+
+        self.assertEqual(result["Ordinal"], 118)
+        self.assertEqual(result["Reduction"], 46)
+        self.assertEqual(result["Reverse Ordinal"], 206)
+        self.assertEqual(result["Reverse Reduction"], 62)
+
+    def test_unverified_gematria_systems(self):
+        from engine.gematria import calculate_gematria
+
+        result = calculate_gematria("DOUBLE DOUBLE")
+
+        self.assertIsNone(result["Satanic"])
+        self.assertIsNone(result["Reverse Satanic"])
+        self.assertIsNone(result["Latin"])
+        self.assertIsNone(result["Sumerian"])
+
 
 if __name__ == "__main__":
     unittest.main()
