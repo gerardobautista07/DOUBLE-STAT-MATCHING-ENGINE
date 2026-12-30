@@ -15,6 +15,8 @@ ESPN_BASE_URL = (
     "sports/basketball/nba"
 )
 
+REQUEST_TIMEOUT = 30
+
 
 def normalize_name(name):
     """Normaliza nombres eliminando acentos, espacios y sufijos."""
@@ -39,88 +41,96 @@ def normalize_name(name):
 
 
 def get_espn_rosters():
-    """Descarga los rosters de los 30 equipos de ESPN."""
-    response = requests.get(
-        f"{ESPN_BASE_URL}/teams",
-        timeout=30,
-    )
-    response.raise_for_status()
+    """Descarga y consolida los rosters de los 30 equipos ESPN."""
+    with requests.Session() as session:
+        response = session.get(
+            f"{ESPN_BASE_URL}/teams",
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
 
-    teams_data = (
-        response.json()["sports"][0]["leagues"][0]["teams"]
-    )
-
-    if len(teams_data) != 30:
-        raise RuntimeError(
-            f"Se esperaban 30 equipos ESPN; "
-            f"recibidos: {len(teams_data)}"
+        teams_data = (
+            response.json()["sports"][0]["leagues"][0]["teams"]
         )
 
-    records = []
-    seen_team_ids = set()
-    seen_espn_ids = set()
-
-    for item in teams_data:
-        team = item["team"]
-        espn_team_id = str(team["id"])
-
-        if espn_team_id in seen_team_ids:
+        if len(teams_data) != 30:
             raise RuntimeError(
-                f"ID de equipo ESPN duplicado: {espn_team_id}"
+                f"Se esperaban 30 equipos ESPN; "
+                f"recibidos: {len(teams_data)}"
             )
 
-        seen_team_ids.add(espn_team_id)
+        records = []
+        seen_team_ids = set()
+        seen_espn_ids = set()
 
-        roster_response = requests.get(
-            f"{ESPN_BASE_URL}/teams/{espn_team_id}/roster",
-            timeout=30,
-        )
-        roster_response.raise_for_status()
+        for item in teams_data:
+            team = item["team"]
+            espn_team_id = str(team["id"])
 
-        athletes = roster_response.json().get(
-            "athletes",
-            [],
-        )
+            if espn_team_id in seen_team_ids:
+                raise RuntimeError(
+                    f"ID de equipo ESPN duplicado: {espn_team_id}"
+                )
 
-        for athlete in athletes:
-            name = (
-                athlete.get("fullName")
-                or athlete.get("displayName")
+            seen_team_ids.add(espn_team_id)
+
+            roster_response = session.get(
+                f"{ESPN_BASE_URL}/teams/{espn_team_id}/roster",
+                timeout=REQUEST_TIMEOUT,
+            )
+            roster_response.raise_for_status()
+
+            athletes = roster_response.json().get(
+                "athletes",
+                [],
             )
 
-            if not name:
-                continue
+            for athlete in athletes:
+                name = (
+                    athlete.get("fullName")
+                    or athlete.get("displayName")
+                )
 
-            espn_id = str(athlete.get("id") or "")
+                if not name:
+                    continue
 
-            if espn_id:
-                if espn_id in seen_espn_ids:
-                    raise RuntimeError(
-                        f"ID de jugador ESPN duplicado: {espn_id}"
-                    )
+                espn_id = str(athlete.get("id") or "")
 
-                seen_espn_ids.add(espn_id)
+                if espn_id:
+                    if espn_id in seen_espn_ids:
+                        raise RuntimeError(
+                            "ID de jugador ESPN duplicado: "
+                            f"{espn_id}"
+                        )
 
-            records.append({
-                "name": name,
-                "normalized_name": normalize_name(name),
-                "espn_id": espn_id,
-                "espn_team_id": espn_team_id,
-                "espn_team_name": team["displayName"],
-                "espn_abbreviation": team["abbreviation"],
-            })
+                    seen_espn_ids.add(espn_id)
+
+                records.append({
+                    "name": name,
+                    "normalized_name": normalize_name(name),
+                    "espn_id": espn_id,
+                    "espn_team_id": espn_team_id,
+                    "espn_team_name": team["displayName"],
+                    "espn_abbreviation": team["abbreviation"],
+                })
 
     return records
 
 
 def build_team_crosswalk():
     """
-    Relaciona nombres ESPN con los IDs oficiales de equipos NBA.
-    Las equivalencias se declaran explícitamente.
+    Relaciona los nombres ESPN con los equipos oficiales NBA.
+    Conserva los IDs, nombres y abreviaturas oficiales NBA.
     """
     nba_teams = teams.get_teams()
 
+    if len(nba_teams) != 30:
+        raise RuntimeError(
+            f"Se esperaban 30 equipos NBA; recibidos: {len(nba_teams)}"
+        )
+
     crosswalk = {}
+    official_team_ids = set()
 
     for team in nba_teams:
         key = normalize_name(team["full_name"])
@@ -131,7 +141,13 @@ def build_team_crosswalk():
                 f"{team['full_name']}"
             )
 
+        if team["id"] in official_team_ids:
+            raise RuntimeError(
+                f"ID de equipo NBA duplicado: {team['id']}"
+            )
+
         crosswalk[key] = team
+        official_team_ids.add(team["id"])
 
     aliases = {
         "LA Clippers": "Los Angeles Clippers",
@@ -148,25 +164,15 @@ def build_team_crosswalk():
 
         crosswalk[alias_key] = crosswalk[official_key]
 
-    official_team_ids = {
-        team["id"]
-        for team in nba_teams
-    }
-
-    if len(official_team_ids) != 30:
-        raise RuntimeError(
-            "El catálogo oficial NBA no contiene 30 equipos únicos."
-        )
-
     return crosswalk
 
 
 def get_active_nba_players():
     """
-    Usa NBA como fuente de identidad y ESPN como fuente de equipo.
+    NBA es la fuente de identidad de los jugadores.
+    ESPN es la fuente de asignación de equipos.
 
-    Conserva todos los jugadores activos NBA.
-    Si no existe una coincidencia ESPN, deja el equipo pendiente.
+    Los jugadores sin coincidencia se conservan sin equipo asignado.
     """
     nba_players = players.get_active_players()
     espn_players = get_espn_rosters()
@@ -200,7 +206,6 @@ def get_active_nba_players():
 
     for key, player in nba_by_name.items():
         full_name = player["full_name"]
-
         espn_player = espn_by_name.get(key)
         team_data = None
 
@@ -258,7 +263,10 @@ def get_active_nba_players():
 
 
 def build_active_player_catalog(active_players=None):
-    """Genera expresiones y valores gemátricos de cada jugador."""
+    """
+    Genera las expresiones y valores gemátricos de los jugadores.
+    Acepta una lista existente para evitar descargar los datos otra vez.
+    """
     if active_players is None:
         active_players = get_active_nba_players()
 
@@ -307,10 +315,21 @@ def build_active_player_catalog(active_players=None):
     return catalog
 
 
-def validate_active_player_catalog():
-    """Valida integridad del catálogo de jugadores y equipos."""
-    active_players = get_active_nba_players()
-    catalog = build_active_player_catalog(active_players)
+def validate_active_player_catalog(
+    active_players=None,
+    catalog=None,
+):
+    """
+    Valida el catálogo reutilizando los datos existentes.
+
+    Si recibe jugadores y catálogo, no descarga ESPN ni
+    vuelve a calcular las expresiones gemátricas.
+    """
+    if active_players is None:
+        active_players = get_active_nba_players()
+
+    if catalog is None:
+        catalog = build_active_player_catalog(active_players)
 
     player_ids = [
         player["id"]
@@ -329,6 +348,17 @@ def validate_active_player_catalog():
         if player["team_id"] is None
     ]
 
+    duplicate_player_ids = (
+        len(player_ids) - len(set(player_ids))
+    )
+
+    valid = (
+        len(active_players) > 0
+        and len(catalog) > 0
+        and duplicate_player_ids == 0
+        and len(assigned_teams) == 30
+    )
+
     return {
         "active_players": len(active_players),
         "catalog_entries": len(catalog),
@@ -337,13 +367,6 @@ def validate_active_player_catalog():
             len(active_players) - len(unmatched_players)
         ),
         "unassigned_players": len(unmatched_players),
-        "duplicate_player_ids": (
-            len(player_ids) - len(set(player_ids))
-        ),
-        "valid": (
-            len(active_players) > 0
-            and len(catalog) > 0
-            and len(player_ids) == len(set(player_ids))
-            and len(assigned_teams) == 30
-        ),
+        "duplicate_player_ids": duplicate_player_ids,
+        "valid": valid,
     }
