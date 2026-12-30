@@ -1,11 +1,8 @@
+
 import unittest
 from unittest.mock import patch
 
-from data.nba_players import (
-    get_active_nba_players,
-    build_active_player_catalog,
-    validate_active_player_catalog,
-)
+import data.nba_players as nba_players
 
 
 SAMPLE_PLAYERS = [
@@ -33,20 +30,21 @@ SAMPLE_PLAYERS = [
 class TestNBAPlayers(unittest.TestCase):
 
     @patch(
-        "test_players.get_active_nba_players",
+        "data.nba_players.get_active_nba_players",
         return_value=SAMPLE_PLAYERS,
     )
     def test_active_players_are_loaded(self, mock_players):
-        players = get_active_nba_players()
+        players = nba_players.get_active_nba_players()
 
         self.assertEqual(len(players), 2)
+        mock_players.assert_called_once()
 
     @patch(
         "data.nba_players.get_active_nba_players",
         return_value=SAMPLE_PLAYERS,
     )
     def test_catalog_contains_all_active_players(self, mock_players):
-        catalog = build_active_player_catalog()
+        catalog = nba_players.build_active_player_catalog()
 
         catalog_ids = {
             item["player_id"]
@@ -65,7 +63,7 @@ class TestNBAPlayers(unittest.TestCase):
         return_value=SAMPLE_PLAYERS,
     )
     def test_player_entries_have_eight_ciphers(self, mock_players):
-        catalog = build_active_player_catalog()
+        catalog = nba_players.build_active_player_catalog()
 
         for item in catalog:
             self.assertEqual(len(item["gematria"]), 8)
@@ -75,7 +73,7 @@ class TestNBAPlayers(unittest.TestCase):
         return_value=SAMPLE_PLAYERS,
     )
     def test_double_double_combinations_exist(self, mock_players):
-        catalog = build_active_player_catalog()
+        catalog = nba_players.build_active_player_catalog()
 
         combinations = [
             item for item in catalog
@@ -89,7 +87,7 @@ class TestNBAPlayers(unittest.TestCase):
         return_value=SAMPLE_PLAYERS,
     )
     def test_catalog_validation(self, mock_players):
-        result = validate_active_player_catalog()
+        result = nba_players.validate_active_player_catalog()
 
         self.assertFalse(result["valid"])
         self.assertEqual(result["active_players"], 2)
