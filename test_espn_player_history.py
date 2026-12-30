@@ -258,8 +258,15 @@ def parse_regular_schedule(payload, team_id, season_end, cutoff, expected_count)
     team_id = str(team_id)
     if str((payload.get("team") or {}).get("id") or "") != team_id:
         raise ValueError("El calendario no identifica al equipo solicitado.")
-    if season_identity(payload.get("season")) != (str(season_end), "2"):
-        raise ValueError("Calendario de temporada incorrecta.")
+    root_year, root_kind = season_identity(payload.get("season"))
+    separate = payload.get("seasonType") or {}
+    separate_kind = str(separate.get("type") or separate.get("id") or "") if isinstance(separate, dict) else str(separate)
+    if root_year != str(season_end):
+        raise ValueError(f"Calendario de año incorrecto: {payload.get('season')!r}")
+    if root_kind and separate_kind and root_kind != separate_kind:
+        raise ValueError("Tipos de temporada contradictorios en calendario.")
+    root_kind = root_kind or separate_kind
+    print(f"METADATOS CALENDARIO: season={payload.get('season')!r}, seasonType={payload.get('seasonType')!r}", flush=True)
     events = payload.get("events")
     if not isinstance(events, list):
         raise ValueError("Calendario sin eventos.")
@@ -268,9 +275,19 @@ def parse_regular_schedule(payload, team_id, season_end, cutoff, expected_count)
         event_id = str(event.get("id") or "")
         if not event_id or event_id in schedule:
             raise ValueError("ID de evento ausente o duplicado en calendario.")
-        if event.get("season") is not None:
-            if season_identity(event["season"]) != (str(season_end), "2"):
-                raise ValueError(f"Evento fuera de temporada regular: {event_id}")
+        event_season = event.get("season") or {}
+        event_year, event_kind = season_identity(event_season)
+        separate = event.get("seasonType") or {}
+        separate_kind = str(separate.get("type") or separate.get("id") or "") if isinstance(separate, dict) else str(separate)
+        if event_kind and separate_kind and event_kind != separate_kind:
+            raise ValueError(f"Tipos contradictorios para evento: {event_id}")
+        event_kind = event_kind or separate_kind
+        if event_year and event_year != str(season_end):
+            raise ValueError(f"Evento de otro año: {event_id}")
+        if event_kind and event_kind != "2":
+            continue
+        if (event_kind or root_kind) != "2":
+            raise ValueError(f"No se acredita temporada regular: {event_id}; season={event_season!r} seasonType={separate!r}")
         competitions = event.get("competitions", [])
         if len(competitions) != 1:
             raise ValueError(f"Competición ambigua: {event_id}")
@@ -300,8 +317,11 @@ def recover_boxscore(summary, context, athlete_id, season_end):
     header = summary.get("header") or {}
     if str(header.get("id") or "") != event_id:
         raise ValueError(f"Box Score de otro evento: {event_id}")
-    if season_identity(header.get("season")) != (str(season_end), "2"):
-        raise ValueError(f"Box Score de otra temporada: {event_id}")
+    year, kind = season_identity(header.get("season"))
+    separate = header.get("seasonType") or {}
+    separate_kind = str(separate.get("type") or separate.get("id") or "") if isinstance(separate, dict) else str(separate)
+    if (kind and separate_kind and kind != separate_kind) or (year, kind or separate_kind) != (str(season_end), "2"):
+        raise ValueError(f"Box Score de otra temporada: {event_id}; season={header.get('season')!r} seasonType={separate!r}")
     competitions = header.get("competitions", [])
     if len(competitions) != 1:
         raise ValueError(f"Box Score sin competición única: {event_id}")
@@ -576,6 +596,22 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(rows[1]["espn_player_id"], "1966")
         self.assertEqual(rows[1]["team_id"], "5")
         self.assertEqual(rows[1]["game_date"], "2017-10-19")
+
+    def test_schedule_type_separate(self):
+        payload = {"team": self.team, "season": {"year": 2018}, "seasonType": {"id": "2"},
+                   "events": self.events}
+        self.assertEqual(len(parse_regular_schedule(payload, "5", 2018, CUTOFF, 3)), 3)
+
+    def test_schedule_type_event_only(self):
+        payload = {"team": self.team, "season": {"year": 2018}, "events": self.events}
+        self.assertEqual(len(parse_regular_schedule(payload, "5", 2018, CUTOFF, 3)), 3)
+
+    def test_unverified_type_rejected(self):
+        for event in self.events:
+            event["season"] = {"year": 2018}
+        payload = {"team": self.team, "season": {"year": 2018}, "events": self.events}
+        with self.assertRaisesRegex(ValueError, "No se acredita"):
+            parse_regular_schedule(payload, "5", 2018, CUTOFF, 3)
 
     def test_incomplete_schedule(self):
         self.events.pop()
