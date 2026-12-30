@@ -77,6 +77,22 @@ class TestDDEngine(unittest.TestCase):
 
         self.assertEqual(result, expected)
 
+    def test_boston_celtics_gematria(self):
+        result = calculate_gematria("BOSTON CELTICS")
+
+        expected = {
+            "Ordinal": 156,
+            "Reduction": 48,
+            "Reverse Ordinal": 195,
+            "Reverse Reduction": 78,
+            "Sumerian": 936,
+            "Satanic": 611,
+            "Reverse Satanic": 650,
+            "Latin": 562,
+        }
+
+        self.assertEqual(result, expected)
+
     def test_matching_engine(self):
         from engine.matching import match_player
 
