@@ -1,39 +1,22 @@
-from data.nba_source import (
-    fetch_season_logs,
-    NBADataSourceError,
-)
-
-PLAYER_ID = 203999
-SEASON = "2026-27"
-SEASON_TYPE = "Regular Season"
+from nba_api.live.nba.endpoints import scoreboard
 
 
 def main():
-    print("Probando conexión con NBA Stats...")
+    print("Probando CDN de NBA...")
 
     try:
-        logs = fetch_season_logs(
-            PLAYER_ID,
-            SEASON,
-            SEASON_TYPE,
-        )
+        board = scoreboard.ScoreBoard()
+        games = board.games.get_dict()
 
-        print("CONEXIÓN EXITOSA")
-        print(f"Partidos recibidos: {len(logs)}")
-        print(f"Columnas: {list(logs.columns)}")
+        print("CONEXIÓN CDN EXITOSA")
+        print("Partidos recibidos:", len(games))
 
-        if "DD2" not in logs.columns:
-            raise NBADataSourceError(
-                "NBA Stats no devolvió la columna DD2."
-            )
-
-        print(
-            "Double Doubles:",
-            int(logs["DD2"].sum())
-        )
+        if games:
+            print("Primer partido:")
+            print(games[0])
 
     except Exception as error:
-        print(f"ERROR: {error}")
+        print("ERROR CDN:", error)
         raise SystemExit(1)
 
 
