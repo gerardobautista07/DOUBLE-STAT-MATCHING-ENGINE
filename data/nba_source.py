@@ -1,6 +1,7 @@
 from datetime import date, datetime
 import time
 
+from data.validation import validate_player_record
 from nba_api.stats.endpoints import playergamelogs
 
 
@@ -58,8 +59,13 @@ def fetch_player_dd_data(
     season_type: str = "Regular Season",
 ) -> dict:
 
-    debut = date.fromisoformat(debut_date)
-    reference = date.fromisoformat(as_of_date)
+    try:
+        debut = date.fromisoformat(debut_date)
+        reference = date.fromisoformat(as_of_date)
+    except (TypeError, ValueError) as error:
+        raise NBADataSourceError(
+            "Las fechas deben tener formato YYYY-MM-DD."
+        ) from error
 
     if debut > reference:
         raise NBADataSourceError(
@@ -100,21 +106,16 @@ def fetch_player_dd_data(
         for _, row in logs.iterrows():
             game_date = parse_game_date(row["GAME_DATE"])
 
-            if game_date > reference:
+            if game_date < debut or game_date > reference:
                 continue
 
             matchup = str(row["MATCHUP"])
 
-            if "DD2" not in row or row["DD2"] is None:
-                raise NBADataSourceError(
-                    "Registro sin dato DD2."
-                )
-
             try:
                 dd_value = int(row["DD2"])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise NBADataSourceError(
-                    "Valor DD2 inválido."
+                    f"Valor DD2 inválido en el partido {row['GAME_ID']}."
                 )
 
             if dd_value not in (0, 1):
@@ -205,3 +206,41 @@ def fetch_player_dd_data(
         "games_checked": len(all_games),
         "source": "NBA Stats",
     }
+
+
+def validate_nba_response(
+    record: dict,
+    expected_as_of_date: str = None
+) -> dict:
+
+    try:
+        validated = validate_player_record(record)
+
+    except (ValueError, TypeError) as error:
+        raise NBADataSourceError(
+            f"Registro NBA rechazado: {error}"
+        ) from error
+
+    if expected_as_of_date is not None:
+        if validated["as_of_date"] != expected_as_of_date:
+            raise NBADataSourceError(
+                "La fecha no coincide con la solicitada."
+            )
+
+    return validated
+
+
+def load_nba_record(
+    record: dict,
+    expected_as_of_date: str = None
+) -> dict:
+
+    if not isinstance(record, dict):
+        raise NBADataSourceError(
+            "La respuesta debe ser un objeto."
+        )
+
+    return validate_nba_response(
+        record,
+        expected_as_of_date
+    )
