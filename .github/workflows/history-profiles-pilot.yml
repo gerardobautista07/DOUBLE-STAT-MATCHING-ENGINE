@@ -5,17 +5,20 @@ on:
     paths:
       - data/history_profiles.py
       - tests/test_history_profiles.py
+      - data/profile_dates.py
+      - engine/dates.py
+      - tests/test_date_numerology.py
       - .github/workflows/history-profiles-pilot.yml
   workflow_dispatch:
     inputs:
       previous_run_id:
         description: Previous run with SQLite artifact
         required: false
-        default: '52850728723'
+        default: '52852445246'
       artifact_name:
         description: Artifact name
         required: false
-        default: dd-history-index
+        default: dd-history-profiles
 permissions:
   contents: read
   actions: read
@@ -34,15 +37,23 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - name: Retrieve prior database
+        id: restore
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name || 'dd-history-index' }}
+          name: ${{ inputs.artifact_name || 'dd-history-profiles' }}
           path: ${{ runner.temp }}/history
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id || '52850728723' }}
+          run-id: ${{ inputs.previous_run_id || '52852445246' }}
+      - name: Build date report from public bios and verified debut evidence
+        run: |
+          python -u -m data.profile_dates --db "$RUNNER_TEMP/history/history.sqlite" --reference 2026-12-30 --report "$RUNNER_TEMP/history/date-context.json"
       - name: Recover public bios and discover seasons
         run: |
-          python -u -m data.history_profiles --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/profiles-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 50 --history-limit 20 --sample 1966 --sample 4871145 --sample 5105462 --sample 4065654
+          python -u -m data.history_profiles --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/profiles-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 50 --history-limit 15
+      - name: Hydrate current season unique events
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: |
+          python -u -m data.history_index --db "$RUNNER_TEMP/history/history.sqlite" --cache "$RUNNER_TEMP/espn-cache" --report "$RUNNER_TEMP/history/index-coverage.json" --cutoff 2026-12-29 --season 2027 --limit 0 --hydrate-events 25
       - name: Upload checkpoint and coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
