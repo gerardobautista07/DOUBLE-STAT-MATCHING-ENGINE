@@ -62,7 +62,23 @@ class TestDDEngine(unittest.TestCase):
         self.assertEqual(result["Reverse Ordinal"], 206)
         self.assertEqual(result["Reverse Reduction"], 62)
 
+    
     def test_unverified_gematria_systems(self):
+        result = calculate_gematria("DOUBLE DOUBLE")
+
+        expected = {
+            "Ordinal": 118,
+            "Reduction": 46,
+            "Reverse Ordinal": 206,
+            "Reverse Reduction": 62,
+            "Sumerian": 708,
+            "Satanic": 538,
+            "Reverse Satanic": 626,
+            "Latin": 562,
+        }
+
+        self.assertEqual(result, expected)
+
         from engine.gematria import calculate_gematria
 
         result = calculate_gematria("DOUBLE DOUBLE")
