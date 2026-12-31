@@ -25,7 +25,7 @@ def decode_game(*, player_id, game_date, context, projections,
         if not projection["applies"]:
             continue
         milestones.extend(scan_milestones(projection, catalog))
-        last_dd = projection["current"].get("last_dd_date")
+        last_dd = projection.get("last_dd_date")
         if last_dd:
             for row in temporal_matches(game_date, last_dd_date=last_dd,
                                         expressions=catalog):
