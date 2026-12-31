@@ -67,12 +67,19 @@ def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
     folder.mkdir(exist_ok=True, parents=True)
     index = []
     new = 0
+    schedule = {}
     with db, gzip.open(
         folder / "jugadores.jsonl.gz", "wt", encoding="utf8", compresslevel=3
     ) as f:
         for row in daily(db, snapshot, model, metadata):
             index.append(detail(row))
             if freeze:
+                from data.prospective import refresh_tip, EAST
+                from datetime import datetime
+
+                game = row["player"].get("next_game")
+                if game and game["game_date"] == datetime.now(EAST).date().isoformat():
+                    refresh_tip(game, schedule)
                 new += int(register(db, row))
             print(
                 json.dumps(
@@ -144,6 +151,7 @@ if __name__ == "__main__":
     parser.add_argument("--restore")
     parser.add_argument("--metadata", type=Path)
     parser.add_argument("--freeze", action="store_true")
+    parser.add_argument("--ledger", type=Path)
     args = parser.parse_args()
     model = None
     if args.model:
@@ -156,6 +164,18 @@ if __name__ == "__main__":
 
             with open(args.restore) as ledger:
                 restore(db, ledger)
+        if args.ledger:
+            from data.prospective import sync_ledger, settle, explicit_results
+            from engine.daily import get
+
+            if not args.freeze or args.metadata:
+                parser.error(
+                    "--ledger requires --freeze without retrospective metadata"
+                )
+            sync_ledger(db, args.ledger)
+            with db:
+                settle(db)
+                print("ESPN unresolved", explicit_results(db, get))
         snapshot = args.snapshot or latest_snapshot(db)
         print(
             export(
@@ -167,3 +187,5 @@ if __name__ == "__main__":
                 json.loads(args.metadata.read_text()) if args.metadata else None,
             )
         )
+        if args.ledger:
+            print("Ledger additions", sync_ledger(db, args.ledger, write=True))

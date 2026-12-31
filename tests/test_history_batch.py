@@ -85,3 +85,18 @@ class DailyBatchTests(unittest.TestCase):
         prepare(self.db)
         self.assertEqual(tuple(self.db.execute("""SELECT g.dd,s.dd FROM effective_player_games g
             JOIN sports_dd s USING(espn_player_id,event_id) WHERE g.espn_player_id='a'""").fetchone()),(1,0))
+
+    def test_final_dnp_separate(self):
+        from data.prospective import schema,explicit_results,followup
+        from unittest.mock import patch
+        from datetime import datetime
+        from data.prospective import EAST
+        import json
+        schema(self.db)
+        record=json.dumps(dict(team="2",opponent="1",grade=None,sports={"probability":.3}))
+        self.db.execute("INSERT INTO frozen_dd VALUES ('c','game','2026-12-29','2026-12-28T16:00:00-05:00',?)",(record,))
+        with patch("data.prospective.datetime") as clock:
+            clock.now.return_value=datetime(2026,12,30,tzinfo=EAST)
+            self.assertEqual(explicit_results(self.db,lambda url:self.summary),{})
+        self.assertEqual(followup(self.db)["dnp"],1)
+        self.assertEqual(followup(self.db)["scored"],0)

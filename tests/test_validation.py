@@ -129,3 +129,19 @@ class Validation(unittest.TestCase):
         for table in ("frozen_dd", "dd_revisions", "dd_results"):
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute(f"DELETE FROM {table}")
+
+    def test_permanent_roundtrip(self):
+        from tempfile import TemporaryDirectory
+        from data.prospective import restore, sync_ledger
+
+        with TemporaryDirectory() as folder:
+            db = connect_history(":memory:")
+            self.addCleanup(db.close)
+            with open("reports/frozen-2026-12-31.jsonl") as f:
+                restore(db, f)
+            self.assertEqual(sync_ledger(db, folder, True), 180)
+            self.assertEqual(sync_ledger(db, folder, True), 0)
+            clean = connect_history(":memory:")
+            self.addCleanup(clean.close)
+            self.assertEqual(sync_ledger(clean, folder), 0)
+            self.assertEqual(followup(clean)["registered"], 180)

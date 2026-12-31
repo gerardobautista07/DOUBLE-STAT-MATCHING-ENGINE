@@ -180,3 +180,152 @@ def restore(db, stream):
             ):
                 continue
             insert_forecast(db, *key, row["day"], row["created"], row["payload"])
+
+
+def refresh_tip(game, schedule):
+    """Attach kickoff only to the exact scheduled fixture, including both team IDs."""
+    if not game:
+        return
+    from data.game_schedule import scheduled_contexts
+    from engine.daily import BASE, get
+
+    day = game["game_date"]
+    if day not in schedule:
+        schedule[day] = scheduled_contexts(
+            get(BASE + "/scoreboard?dates=" + day.replace("-", ""))
+        )
+    fields = (
+        "game_id",
+        "game_date",
+        "team_id",
+        "opponent_id",
+        "season_end",
+        "season_type",
+        "location",
+    )
+    for candidate in schedule[day].get(game["team_id"], []):
+        if all(game.get(f) == candidate[f] for f in fields):
+            game["scheduled_at"] = candidate["scheduled_at"]
+            return
+    game.pop("scheduled_at", None)
+
+
+def explicit_results(db, fetch):
+    """Only a final ESPN box with an explicit team-matched appearance or DNP can fill a gap."""
+    from data.history_batch import event_context, parse_boxscore
+    from sports_probability.boxscore_stats import extract_stats
+    from engine.daily import BASE
+
+    now = datetime.now(EAST)
+    pending = {}
+    for aid, event, day, raw in db.execute(
+        """SELECT player,event,f.day,payload FROM frozen_dd f
+        LEFT JOIN dd_results r USING(player,event) WHERE r.status IS NULL AND f.day<?""",
+        (now.date().isoformat(),),
+    ):
+        pending.setdefault(event, {})[aid] = (day, json.loads(raw))
+    errors = {}
+    for event, players in pending.items():
+        url = BASE + "/summary?event=" + event
+        try:
+            box = fetch(url)
+            ctx = event_context(box["header"])
+            if not ctx or ctx["event_id"] != event:
+                raise ValueError("Event mismatch")
+            rows, dnp = parse_boxscore(box, ctx, set(players))
+            triples = {
+                a: stats[:3] for a, _, *stats in extract_stats(box, ctx, set(players))
+            }
+            played = {r["espn_player_id"]: r["dd"] for r in rows}
+            for team in box["boxscore"]["players"]:
+                tid = str(team["team"]["id"])
+                for group in team["statistics"]:
+                    if not all(k in group["labels"] for k in ("PTS", "REB", "AST")):
+                        continue
+                    for item in group["athletes"]:
+                        pid = str(item["athlete"]["id"])
+                        if pid not in players:
+                            continue
+                        day, p = players[pid]
+                        if (
+                            day != ctx["game_date"]
+                            or tid != p["team"]
+                            or {tid, p["opponent"]} != set(ctx["sides"].values())
+                            or (
+                                p.get("competition")
+                                and p["competition"] != ctx["season_type"]
+                            )
+                            or (
+                                p.get("location")
+                                and ctx["sides"].get(p["location"]) != tid
+                            )
+                        ):
+                            continue
+                        if pid in dnp:
+                            values = ("DNP", None, None)
+                        elif pid in played and all(
+                            k in group["labels"] for k in ("STL", "BLK")
+                        ):
+                            values = (
+                                "PLAYED",
+                                played[pid],
+                                int(sum(v >= 10 for v in triples[pid]) >= 2),
+                            )
+                        else:
+                            continue
+                        db.execute(
+                            "INSERT INTO dd_results VALUES(?,?,?,?,?,?,?,?)",
+                            (pid, event, day, now.isoformat(), *values, url),
+                        )
+        except Exception as exc:
+            errors[event] = str(exc)
+    return errors
+
+
+def sync_ledger(db, folder, write=False):
+    """Replicate immutable SQLite rows in dated, append-only Git batches."""
+    from pathlib import Path
+
+    folder = Path(folder)
+    schema(db)
+    tables = ("frozen_dd", "dd_revisions", "dd_results")
+
+    def encode(table, values):
+        return json.dumps([table, *values], ensure_ascii=False, separators=(",", ":"))
+
+    archived = set()
+    with db:
+        for path in sorted(folder.glob("*.jsonl")):
+            with path.open() as stream:
+                for line in stream:
+                    table, *values = json.loads(line)
+                    if table not in tables:
+                        raise ValueError("Unknown ledger table")
+                    if table != "dd_results":
+                        player, event, day, stamp, raw = values
+                        if not pregame(
+                            Timestamp.fromisoformat(stamp).astimezone(EAST),
+                            json.loads(raw)["cutoff"],
+                            day,
+                            json.loads(raw).get("tip"),
+                        ):
+                            raise ValueError("Late forecast")
+                    placeholders = ",".join("?" for _ in values)
+                    db.execute(
+                        f"INSERT OR IGNORE INTO {table} VALUES({placeholders})", values
+                    )
+                    archived.add(encode(table, values))
+        current = [
+            encode(t, row)
+            for t in tables
+            for row in db.execute(f"SELECT * FROM {t} ORDER BY rowid")
+        ]
+        if archived - set(current):
+            raise ValueError("Ledger divergence")
+    new = [line for line in current if line not in archived]
+    if write and new:
+        folder.mkdir(exist_ok=True, parents=True)
+        name = datetime.now(EAST).strftime("%Y%m%dT%H%M%S%f") + ".jsonl"
+        with (folder / name).open("x") as stream:
+            stream.write("\n".join(new) + "\n")
+    return len(new)
