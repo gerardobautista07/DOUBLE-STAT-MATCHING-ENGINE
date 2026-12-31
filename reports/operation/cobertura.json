@@ -1,0 +1,60 @@
+{
+  "snapshot": "2026-12-31",
+  "nba_subset": {
+    "histories": 507,
+    "appearances": 159388,
+    "dd": 18881,
+    "careers": {
+      "COUNT_RECONCILED": 498,
+      "PARTIAL": 8,
+      "DISCREPANCY": 1,
+      "PENDING": 10
+    }
+  },
+  "player_years": 2916,
+  "player_years_all_observed_phases_reconciled": 2915,
+  "cutoff": "2026-12-30",
+  "nba_active": null,
+  "directory": "ESPN + verified SQLite links",
+  "source_errors": {
+    "nba_directory": "403 Client Error: Forbidden for url: https://www.nba.com/players",
+    "espn5148538": "404 Client Error: Not Found for url: https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/5148538/stats?seasontype=2"
+  },
+  "espn_teams": 30,
+  "upcoming_teams": 30,
+  "espn_roster": 528,
+  "candidates": 528,
+  "identified": 517,
+  "identity": {
+    "ESPN_ONLY": 11,
+    "VERIFIED": 517
+  },
+  "histories": 517,
+  "appearances": 162614,
+  "events": 20951,
+  "dd": 19813,
+  "non_dd": 142801,
+  "first": "2003-10-29",
+  "last": "2026-12-30",
+  "seasons": {
+    "player_phase": 4109,
+    "reconciled": 4108,
+    "discrepancies": 1,
+    "missing": 0
+  },
+  "careers": {
+    "PARTIAL": 18,
+    "PENDING": 11,
+    "COUNT_RECONCILED": 498,
+    "DISCREPANCY": 1
+  },
+  "nba_matches": 15046,
+  "nba_conflicts": 0,
+  "scheduled": 528,
+  "birth_dates": 528,
+  "verified_debuts": 507,
+  "unavailable": [
+    "nba_directory",
+    "espn5148538"
+  ]
+}
