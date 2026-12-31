@@ -4,9 +4,7 @@ import sqlite3
 import sys
 from datetime import date
 import numpy as np
-from sklearn.linear_model import LogisticRegression
-from sklearn.isotonic import IsotonicRegression
-from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+from sports_probability.calibration import compare
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
 from sports_probability.bulk_model_pilot import dataset
@@ -32,24 +30,10 @@ def run(examples):
         m.fit(*train)
         predictions[name]=[m.predict_proba(x)[:,1] for x,y in (cal,select,test)]
     predictions["ensemble"]=[(a+b)/2 for a,b in zip(predictions["xgboost"],predictions["lightgbm"])]
-    def logit(p):
-        p=np.clip(p,1e-6,1-1e-6)
-        return np.log(p/(1-p)).reshape(-1,1)
-    def metrics(y,p):
-        p=np.clip(p,1e-6,1-1e-6)
-        bins=[]
-        for i in range(10):
-            mask=(p>=i/10)&(p<(i+1)/10)
-            if mask.any():
-                bins.append(dict(n=int(mask.sum()),predicted=float(p[mask].mean()),observed=float(y[mask].mean())))
-        return dict(brier=float(brier_score_loss(y,p)),log_loss=float(log_loss(y,p)),auc=float(roc_auc_score(y,p)),
-                    ece=sum(b["n"]*abs(b["predicted"]-b["observed"]) for b in bins)/len(y),bins=bins)
     results={}
-    for name,(pc,ps,pt) in predictions.items():
-        sigmoid=LogisticRegression(C=1000).fit(logit(pc),cal[1])
-        iso=IsotonicRegression(out_of_bounds="clip").fit(pc,cal[1])
-        for method,a,b in (("raw",ps,pt),("sigmoid",sigmoid.predict_proba(logit(ps))[:,1],sigmoid.predict_proba(logit(pt))[:,1]),("isotonic",iso.predict(ps),iso.predict(pt))):
-            results[name+"_"+method]={"selection":metrics(select[1],a),"retrospective_test":metrics(test[1],b)}
+    for name,probs in predictions.items():
+        for method,report in compare(*probs,(cal[1],select[1],test[1])).items():
+            results[name+"_"+method]=report
     winner=min(results,key=lambda k:results[k]["selection"]["brier"])
     return dict(status="RETROSPECTIVE_CALIBRATION_EXPERIMENT",fresh_holdout=False,sizes=[len(g) for g in groups],winner=winner,results=results)
 

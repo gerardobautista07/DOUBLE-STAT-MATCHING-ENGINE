@@ -4,45 +4,11 @@ import sqlite3
 import sys
 from datetime import date
 import numpy as np
-from scipy.optimize import minimize
-from scipy.special import expit
-from sklearn.linear_model import LogisticRegression
-from sklearn.isotonic import IsotonicRegression
-from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+from sports_probability.calibration import compare
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
 from sports_probability.pace_pilot import pace_features
 from sports_probability.pathway_pilot import examples
-
-def clip(p):
-    return np.clip(p,1e-6,1-1e-6)
-
-def beta_x(p):
-    p=clip(p)
-    return np.column_stack([np.log(p),-np.log1p(-p),np.ones(len(p))])
-
-def beta_fit(p,y):
-    x=beta_x(p)
-    def objective(w):
-        z=x@w
-        return np.mean(np.logaddexp(0,z)-y*z)
-    fit=minimize(objective,[1.,1.,0.],bounds=[(0,None),(0,None),(None,None)],method="L-BFGS-B")
-    if not fit.success:
-        raise RuntimeError(str(fit.message))
-    return fit.x
-
-def metrics(y,p):
-    p=clip(p)
-    bins=[]
-    for i in range(10):
-        mask=(p>=i/10)&(p<(i+1)/10)
-        n=int(mask.sum())
-        bins.append(dict(low=i/10,high=(i+1)/10,n=n,
-                         predicted=float(p[mask].mean()) if n else None,
-                         observed=float(y[mask].mean()) if n else None))
-    return dict(brier=float(brier_score_loss(y,p)),log_loss=float(log_loss(y,p)),
-                auc=float(roc_auc_score(y,p)),
-                ece=sum(b["n"]*abs(b["predicted"]-b["observed"]) for b in bins if b["n"])/len(y),bins=bins)
 
 def run(db):
     pace=pace_features(db)
@@ -64,16 +30,9 @@ def run(db):
             predictions[name]=[model.predict_proba(x)[:,1] for x in xs[1:]]
         predictions["ensemble"]=[(a+b)/2 for a,b in zip(predictions["xgb"],predictions["lgbm"])]
         for name,(pc,ps,pt) in predictions.items():
-            def logit(p):
-                p=clip(p)
-                return np.log(p/(1-p)).reshape(-1,1)
-            sig=LogisticRegression(C=1000).fit(logit(pc),ys[1])
-            iso=IsotonicRegression(out_of_bounds="clip").fit(pc,ys[1])
-            beta=beta_fit(pc,ys[1])
-            methods={"raw":(ps,pt),"sigmoid":(sig.predict_proba(logit(ps))[:,1],sig.predict_proba(logit(pt))[:,1]),"isotonic":(iso.predict(ps),iso.predict(pt)),"beta":(expit(beta_x(ps)@beta),expit(beta_x(pt)@beta))}
-            for method,(a,b) in methods.items():
+            for method,report in compare(pc,ps,pt,ys[1:]).items():
                 key=name+("_pathways" if pathways else "")+("_pace" if with_pace else "")+"_"+method
-                results[key]=dict(selection=metrics(ys[2],a),retrospective_test=metrics(ys[3],b))
+                results[key]=report
     winner=min(results,key=lambda k:results[k]["selection"]["brier"])
     return dict(status="RETROSPECTIVE_CONTEXT_CALIBRATION",fresh_holdout=False,position_included=False,sizes=list(map(len,groups)),winner=winner,results=results)
 
