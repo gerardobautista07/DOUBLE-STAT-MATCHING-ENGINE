@@ -24,6 +24,7 @@ def decode_game(
     cutoff=None,
     contextual_dates=None,
     provenance=None,
+    sports_projections=(),
     extra=None
 ):
     """Caller supplies verified identity, dates and same-game projections."""
@@ -115,7 +116,17 @@ def decode_game(
             m["value"],
         )
     )
+    # Keep the alternative DD definition outside all historical grade calculations.
+    sports_matches = [
+        item
+        for projection in sports_projections
+        if projection.get("coverage_status") == "COUNT_RECONCILED"
+        and projection["applies"]
+        for item in scan_milestones(projection, catalog)
+        if item["counter"] == "dd"
+    ]
     return {
+        "sports_dd_milestones": sports_matches,
         "catalog_sources": provenance or {},
         "catalog": {
             k: {"phrase": v, "ciphers": calculate_gematria(v)}

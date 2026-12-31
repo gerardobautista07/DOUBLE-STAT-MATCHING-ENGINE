@@ -125,3 +125,25 @@ class Radar(unittest.TestCase):
             r, expression_role="team_alias_0", expression="DEF", counter="games"
         )
         self.assertFalse(numerical_bridges([r, alias], []))
+
+
+class Counters(unittest.TestCase):
+    def test_distinct_dd_and_missing(self):
+        from engine.scenarios import summarize
+        from examples.demo import player
+        from datetime import date
+
+        p = player(46)
+        p.update(coverage="CERTIFIED", identity_status="VERIFIED")
+        for i, g in enumerate(p["game_history"]):
+            g.update(dd=1, sports_dd=int(i > 0))
+        sports = {}
+        stats, _ = summarize(p, date(2026, 12, 29), sports=sports)
+        career = "total / carrera"
+        self.assertEqual(stats[career]["dd"], 46)
+        self.assertEqual(sports[career]["dd"], 45)
+        self.assertEqual(sports[career]["next_dd"], 46)
+        p["game_history"][0]["sports_dd"] = None
+        summarize(p, date(2026, 12, 29), sports=sports)
+        self.assertIsNone(sports[career])
+        self.assertIsNotNone(sports["total / HOME"])

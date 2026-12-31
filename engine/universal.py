@@ -27,6 +27,8 @@ def detail(row):
         hoopR="https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores",
     )
     row["scenarios"] = build_projections(p) if game else []
+    row["sports_scenarios"] = build_projections(p, sports=True) if game else []
+    sporting = (p.get("sports_observed") or {}).get("total / carrera") or {}
     s = row["sports"]
     career = (p.get("observed") or {}).get("total / carrera") or {}
     return dict(
@@ -41,6 +43,12 @@ def detail(row):
         corte=p["cutoff"],
         GP=career.get("games"),
         DD=career.get("dd"),
+        DD_historico_5=career.get("dd"),
+        DD_deportivo_3=sporting.get("dd"),
+        DD_deportivo_si_logra=sporting.get("next_dd"),
+        alertas_666=" | ".join(
+            scope["label"] for scope in row["analysis"].get("alerts_666", [])
+        ),
         GP_si_juega=career.get("next_game"),
         DD_si_logra=career.get("next_dd"),
         probabilidad_si_juega=s["probability"],

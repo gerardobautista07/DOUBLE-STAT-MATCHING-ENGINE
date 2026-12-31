@@ -83,7 +83,7 @@ def catalog(p, day):
     return {w: calculate_gematria(w) for w in unique.values()}
 
 
-def summarize(p, day):
+def summarize(p, day, *, sports=None):
     team, rival, loc = p["team"], p["opponent"], p["location"]
     phase = p.get("season_type", REG)
     if team == rival or loc not in ("HOME", "AWAY") or phase not in (REG, PLAY):
@@ -166,6 +166,18 @@ def summarize(p, day):
             signature=tuple(g["game_id"] for g in rows)
             stats[key]["equivalent_to"]=canonical.setdefault(signature,key)
             stats[key].update(next_game=len(rows)+1, next_dd=len(hits)+1)
+        if sports is not None:
+            sports[key] = None
+            if (p.get("coverage") in ("CERTIFIED","COUNT_RECONCILED")
+                and p.get("identity_status")=="VERIFIED" and not stats[key].get("incomplete")
+                and (rows or p["coverage"]=="CERTIFIED")
+                and all(g.get("sports_dd") in (0,1) for g in rows)):
+                converted = [g for g in rows if g["sports_dd"]]
+                item = dict(stats[key],dd=len(converted),
+                            last_dd=converted[-1]["game_date"] if converted else None)
+                if "next_dd" in item:
+                    item["next_dd"]=len(converted)+1
+                sports[key]=item
     return stats, groups["total / carrera"]
 
 
@@ -295,7 +307,9 @@ def historical_dd(db, candidate_key, snapshot, *, evidence=False, phrases=()):
     p = historical_input(db, candidate_key, snapshot)
     fixture = p["next_game"]
     data = {k: v for k, v in p.items() if k != "game_history"}
-    data.update(observed=None, certified=None)
+    data.update(observed=None, certified=None, sports_observed=None,
+                dd_definitions={"historical":"2+ of PTS REB AST STL BLK >= 10",
+                                "sports":"2+ of PTS REB AST >= 10"})
     if not p["game_history"]:
         return data
     if not fixture:
@@ -331,7 +345,8 @@ def historical_dd(db, candidate_key, snapshot, *, evidence=False, phrases=()):
         p["phrases"] = [*SYMBOLIC_REFERENCES.values(), *phrases]
         if p["coverage"] in ("CERTIFIED", "COUNT_RECONCILED"):
             data["evidence"] = analyze(p, date.fromisoformat(fixture["game_date"]))
-    stats, _ = summarize(p, date.fromisoformat(fixture["game_date"]))
+    data["sports_observed"]={}
+    stats, _ = summarize(p, date.fromisoformat(fixture["game_date"]), sports=data["sports_observed"])
     for key, item in stats.items():
         if p["coverage"] not in ("CERTIFIED", "COUNT_RECONCILED"):
             item.pop("next_dd", None)

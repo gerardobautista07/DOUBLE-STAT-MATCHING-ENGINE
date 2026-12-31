@@ -124,6 +124,11 @@ def historical_input(db, candidate_key, snapshot):
     teams = dict(db.execute("SELECT id,code FROM dd_team"))
     pid = p["espn_player_id"]
     games = []
+    # Older databases can still expose historical DD without a sports import.
+    labels = {}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='view' AND name='sports_dd'").fetchone():
+        labels = dict(db.execute("""SELECT event_id,dd FROM sports_dd
+            WHERE espn_player_id=? AND game_date<=?""",(pid,row["cutoff"])))
     for g in db.execute(
         """SELECT g.*,v.name arena FROM effective_player_games g
             LEFT JOIN official_review a USING(espn_player_id,event_id)
@@ -146,7 +151,7 @@ def historical_input(db, candidate_key, snapshot):
                 team=teams[g["team_id"]],
                 opponent=teams[g["opponent_id"]],
                 location=g["location"],
-                dd=g["dd"],
+                dd=g["dd"],sports_dd=labels.get(g["event_id"]),
             )
         )
     if row["status"] in ("COUNT_RECONCILED", "CERTIFIED"):

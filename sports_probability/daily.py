@@ -54,6 +54,9 @@ def forecast(player, history, model=None):
         return dict(out, status="INCOMPLETE_INPUTS")
     games = [Game(r[0], date.fromisoformat(r[1]), r[5]) for r in rows]
     base = estimate_dd(games, target_date=day, history_complete=True)
+    scoped = (player.get("sports_observed") or {}).get("total / carrera")
+    if scoped and (scoped["games"], scoped["dd"]) != (base["games"], base["dd"]):
+        return dict(out, status="COUNTER_CONFLICT")
     routes = joint_pathways(r[2:5] for r in rows)
     out.update(
         base,

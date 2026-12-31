@@ -6,7 +6,7 @@ from engine.symbolic_catalog import SYMBOLIC_REFERENCES
 from data.nba_teams import DIVISIONS
 
 
-def build_projections(record):
+def build_projections(record, *, sports=False):
     if record["coverage"] not in ("COUNT_RECONCILED", "CERTIFIED"):
         return [
             dict(
@@ -18,7 +18,8 @@ def build_projections(record):
     projections = []
     seen = {}
     queries = query_labels(record)
-    for label, r in (record["observed"] or {}).items():
+    counts = record.get("sports_observed") if sports else record["observed"]
+    for label, r in (counts or {}).items():
         if not r or "next_dd" not in r:
             continue
         key = r.get("equivalent_to", label)
@@ -29,7 +30,7 @@ def build_projections(record):
             label=label,
             aliases=[],
             cutoff=record["cutoff"],
-            source="effective_player_games",
+            source="sports_dd" if sports else "effective_player_games",
         )
         current = {"games": r["games"], "dd": r["dd"]}
         projections.append(
@@ -89,6 +90,7 @@ def payload(record, phrases=()):
         ),
         provenance=provenance,
         projections=build_projections(record),
+        sports_projections=build_projections(record,sports=True),
         cutoff=record["cutoff"],
         contextual_dates={
             role: record[k]
