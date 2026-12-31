@@ -21,17 +21,19 @@ def run_daily_scan(db, scoreboard, reference, history_seasons):
 
     def load(player):
         games = [g for g in schedule.get(player["espn_team_id"], [])
-                 if g["game_date"] == reference]
+                 if g["game_date"] >= reference]
         if not games:
             return None
+        games = [g for g in games if g["game_date"] == games[0]["game_date"]]
         if len(games) != 1:
             raise ValueError("Ambiguous daily schedule.")
         game = games[0]
         profile = profiles[player["candidate_key"]]
         aid = player["espn_player_id"]
-        projections = (build_projections(db, aid, game, years) if aid else
-                       [{"scope": "history", "coverage_status": "IDENTITY_PENDING"}])
-        return {"game_date": reference,
+        player["next_game"] = game
+        projections = (build_projections(db, aid, game, years) if aid and game["game_date"] == reference else
+                       [{"scope": "history", "coverage_status": "IDENTITY_PENDING" if not aid else "FUTURE_CUTOFF_PENDING"}])
+        return {"game_date": game["game_date"],
                 "context": {"player": player["full_name"], "team": game["team"],
                             "opponent": game["opponent"], "arena": game["arena"]},
                 "projections": projections,
@@ -40,7 +42,7 @@ def run_daily_scan(db, scoreboard, reference, history_seasons):
 
     result = scan_active_roster(roster, load)
     result.update(reference=reference, inventory_snapshot=snapshot,
-                  scope="DAILY_SCHEDULE_ONLY", history_seasons=list(years))
+                  scope="NEXT_SCHEDULED_GAME_WITHIN_WINDOW", history_seasons=list(years))
     return result
 
 
@@ -61,7 +63,7 @@ def main():
         parser.error("Existing history database required.")
     response = requests.get(
         "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
-        params={"dates": day.strftime("%Y%m%d"), "limit": 100}, timeout=30)
+        params={"dates": day.strftime("%Y%m%d") + "-" + (day + timedelta(days=7)).strftime("%Y%m%d"), "limit": 500}, timeout=30)
     response.raise_for_status()
     scoreboard = response.json()
     season = day.year + int(day.month >= 10)
