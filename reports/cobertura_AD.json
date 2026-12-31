@@ -1,0 +1,55 @@
+{
+  "snapshot": "2026-12-30",
+  "nba_subset": {
+    "histories": 515,
+    "appearances": 162451,
+    "dd": 19805,
+    "careers": {
+      "COUNT_RECONCILED": 434,
+      "PARTIAL": 8,
+      "DISCREPANCY": 8,
+      "CERTIFIED": 65,
+      "PENDING": 10
+    }
+  },
+  "player_years": 2916,
+  "player_years_all_observed_phases_reconciled": 2915,
+  "cutoff": "2026-12-29",
+  "nba_active": 525,
+  "espn_roster": 528,
+  "candidates": 528,
+  "identified": 525,
+  "identity": {
+    "ESPN_ONLY": 3,
+    "VERIFIED": 518,
+    "IDENTITY_CONFLICT": 7
+  },
+  "histories": 517,
+  "appearances": 162485,
+  "events": 20945,
+  "dd": 19806,
+  "non_dd": 142679,
+  "first": "2003-10-29",
+  "last": "2026-12-29",
+  "seasons": {
+    "player_phase": 4109,
+    "reconciled": 4108,
+    "discrepancies": 1,
+    "missing": 0
+  },
+  "careers": {
+    "PARTIAL": 10,
+    "PENDING": 11,
+    "COUNT_RECONCILED": 434,
+    "DISCREPANCY": 8,
+    "CERTIFIED": 65
+  },
+  "nba_matches": 15139,
+  "nba_conflicts": 0,
+  "scheduled": 528,
+  "birth_dates": 528,
+  "verified_debuts": 508,
+  "unavailable": [
+    "espn5148538"
+  ]
+}

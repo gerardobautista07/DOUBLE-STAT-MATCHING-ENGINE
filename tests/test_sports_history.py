@@ -12,6 +12,8 @@ class TestSportsHistory(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.args = dict(espn_player_id="1", season_end=2027,
                          season_type="REGULAR", target_date=date(2026, 12, 30))
+        from data.sports_inputs import prepare
+        prepare(self.db)
         for i in range(1, 21):
             day = f"2026-12-{i:02d}"
             self.db.execute(
@@ -19,6 +21,8 @@ class TestSportsHistory(unittest.TestCase):
                 ("1", str(i), 2027, "REGULAR", day, day+"T20:00:00-05:00",
                  "2", "3" if i % 2 else "4",
                  "HOME" if i % 2 else "AWAY", int(i > 10), "ESPN_BOXSCORE"))
+            self.db.execute("INSERT INTO sports_game_stats VALUES (?,?,?,?,?,?,?)",
+                            ("1",str(i),10,10 if i>10 else 0,0,None,None))
         self.db.execute("INSERT INTO season_coverage VALUES (?,?,?,?,?,?,?,?)",
                         ("1", 2027, "REGULAR", "2026-12-29", 20, 20,
                          "synthetic fixture", "COUNT_RECONCILED"))
@@ -33,6 +37,7 @@ class TestSportsHistory(unittest.TestCase):
         self.assertIsNone(estimate_season(self.db, **self.args)["probability"])
 
     def test_count_mismatch(self):
+        self.db.execute("DELETE FROM sports_game_stats WHERE event_id='1'")
         self.db.execute("DELETE FROM player_games WHERE event_id='1'")
         self.assertIsNone(estimate_season(self.db, **self.args)["probability"])
 
@@ -63,3 +68,9 @@ class TestSportsHistory(unittest.TestCase):
         self.db.execute("DELETE FROM season_coverage")
         self.assertIsNone(season_features(self.db, **self.args,
                           opponent_id="3", location="HOME")["features"])
+
+    def test_label_independence(self):
+        self.db.execute("UPDATE player_games SET dd=1")
+        self.assertEqual(estimate_season(self.db, **self.args)["dd"],10)
+        self.db.execute("DELETE FROM sports_game_stats WHERE event_id='1'")
+        self.assertIsNone(estimate_season(self.db, **self.args)["probability"])

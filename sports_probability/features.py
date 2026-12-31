@@ -22,7 +22,7 @@ def season_features(db, *, espn_player_id, season_end, season_type,
         return result
     rows = db.execute(
         """SELECT event_id, location, opponent_id, dd
-           FROM effective_player_games
+           FROM sports_dd
            WHERE espn_player_id=? AND season_end=? AND season_type=?
            AND game_date<? ORDER BY game_date DESC,event_id DESC""",
         (str(espn_player_id), season_end, season_type,

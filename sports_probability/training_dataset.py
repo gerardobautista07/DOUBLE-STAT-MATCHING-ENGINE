@@ -1,5 +1,6 @@
 """Strict retrospective dataset; no claim of point-in-time certification."""
 from datetime import date
+from data.sports_inputs import prepare
 from sports_probability.advanced_features import advanced_features
 
 
@@ -17,9 +18,10 @@ def flatten(mapping, prefix=""):
 def build_dataset(db, *, start, end):
     if type(start) is not date or type(end) is not date or start>end:
         raise ValueError("Invalid date range")
+    prepare(db)
     targets = db.execute("""SELECT espn_player_id,event_id,game_date,
         season_end,season_type,opponent_id,location,dd
-        FROM effective_player_games WHERE game_date BETWEEN ? AND ?
+        FROM sports_dd WHERE game_date BETWEEN ? AND ?
         ORDER BY game_date,espn_player_id,event_id""",
         (start.isoformat(),end.isoformat())).fetchall()
     examples = []
@@ -28,7 +30,7 @@ def build_dataset(db, *, start, end):
         result = advanced_features(db,espn_player_id=aid,season_end=year,
             season_type=kind,target_date=date.fromisoformat(day),
             opponent_id=opponent,location=location)
-        if result["advanced"] is None:
+        if result["advanced"] is None or label is None:
             excluded["unverified_or_insufficient_history"] += 1
             continue
         recent = result["advanced"]["last_20"]
