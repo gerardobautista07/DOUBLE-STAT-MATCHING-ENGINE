@@ -29,6 +29,11 @@ def scheduled_contexts(payload):
                        "opponent_id": str(rival["id"]),
                        "team": team["displayName"], "opponent": rival["displayName"],
                        "arena": game.get("venue", {}).get("fullName")}
+                for role, source in (("team",team),("opponent",rival)):
+                    for suffix, field in (("city","location"),("short","name"),("abbreviation","abbreviation")):
+                        value=source.get(field)
+                        if isinstance(value,str) and value.strip():
+                            row[role+"_"+suffix]=value.strip()
                 result.setdefault(team_id, []).append(row)
     return {key: sorted(rows, key=lambda r: (r["game_date"], r["game_id"]))
             for key, rows in result.items()}
