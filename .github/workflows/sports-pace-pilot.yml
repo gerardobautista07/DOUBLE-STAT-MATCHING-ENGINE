@@ -2,7 +2,7 @@ name: Sports Pace Model Pilot
 on:
   push:
     branches: [dev/espn-history-pilot]
-    paths: ['.github/workflows/sports-pace-pilot.yml']
+    paths: ['.github/workflows/sports-pace-pilot.yml', 'sports_probability/pace_pilot.py', 'sports_probability/pace_archive.py', 'sports_probability/pathway_pilot.py', 'sports_probability/pace.py']
   workflow_dispatch:
 permissions:
   contents: read
