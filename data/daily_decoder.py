@@ -61,17 +61,24 @@ def main():
     day = date.fromisoformat(args.reference)
     if not args.db.is_file():
         parser.error("Existing history database required.")
-    response = requests.get(
-        "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
-        params={"dates": day.strftime("%Y%m%d") + "-" + (day + timedelta(days=7)).strftime("%Y%m%d"), "limit": 500}, timeout=30)
-    response.raise_for_status()
-    scoreboard = response.json()
+    events = {}
+    sources = []
+    for offset in range(8):
+        query_day = day + timedelta(days=offset)
+        response = requests.get(
+            "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+            params={"dates": query_day.strftime("%Y%m%d"), "limit": 100}, timeout=30)
+        response.raise_for_status()
+        sources.append(response.url)
+        for event in response.json()["events"]:
+            events[str(event["id"])] = event
+    scoreboard = {"events": list(events.values())}
     season = day.year + int(day.month >= 10)
     db = connect_history(args.db)
     try:
         report = run_daily_scan(db, scoreboard, args.reference,
                                 range(args.first_season, season + 1))
-        report["schedule_source"] = response.url
+        report["schedule_sources"] = sources
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2),
                                encoding="utf-8")
