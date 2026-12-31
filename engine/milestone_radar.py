@@ -36,3 +36,13 @@ def scan_milestones(projection, expressions=None):
                     "path": relation["path"],
                     "expression_role": role, "expression": phrase, "cipher": cipher})
     return evidence
+
+
+def game_alerts(projections):
+    """Only the reconciled GP counter and applicability govern this alert."""
+    alerts = []
+    for p in projections:
+        if (p.get("coverage_status") == "COUNT_RECONCILED" and p["applies"]
+                and p["current"]["games"] == 665 and p["scope"] not in alerts):
+            alerts.append(p["scope"])
+    return alerts

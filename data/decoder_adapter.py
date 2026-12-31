@@ -1,6 +1,6 @@
 """Adaptador del piloto. Las ventanas y el corte proceden del único resumen SQLite."""
 
-from engine.scenarios import EAST
+from engine.scenarios import EAST, conditional_outcomes
 from data.catalog_context import resolve
 from engine.symbolic_catalog import SYMBOLIC_REFERENCES
 from data.nba_teams import DIVISIONS
@@ -41,11 +41,7 @@ def build_projections(record, *, sports=False):
                 coverage_status="COUNT_RECONCILED",
                 current=current,
                 last_dd_date=r["last_dd"],
-                outcomes={
-                    "DNP": current,
-                    "PLAYS_NO_DD": dict(current, games=r["next_game"]),
-                    "PLAYS_DD": dict(games=r["next_game"], dd=r["next_dd"]),
-                },
+                outcomes=conditional_outcomes(r["games"],r["dd"],True),
             )
         )
     for scope in seen.values():

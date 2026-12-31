@@ -2,7 +2,7 @@
 
 from datetime import date
 from engine.symbolic_catalog import build_catalog
-from engine.milestone_radar import scan_milestones
+from engine.milestone_radar import scan_milestones, game_alerts
 from engine.temporal_matching import temporal_matches
 from engine.convergence import (
     numerical_bridges,
@@ -67,7 +67,8 @@ def decode_game(
         contextual_dates=contextual_dates,
     )
     pending = []
-    alerts = []
+    projections=list(projections)
+    alerts = game_alerts(projections)
     for projection in projections:
         if projection.get("coverage_status") != "COUNT_RECONCILED":
             pending.append(
@@ -80,8 +81,6 @@ def decode_game(
             continue
         if not projection["applies"]:
             continue
-        if projection["current"]["games"] == 665 and projection["scope"] not in alerts:
-            alerts.append(projection["scope"])
         milestones.extend(scan_milestones(projection, catalog))
         last_dd = projection.get("last_dd_date")
         last_game = projection.get("last_game_date")
