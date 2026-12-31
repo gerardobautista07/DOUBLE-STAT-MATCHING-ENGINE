@@ -76,3 +76,21 @@ class Development(unittest.TestCase):
             self.assertFalse(contrast(a | change, b, samples)["passes"])
         samples["7"][-1, 0] = 0.03
         self.assertFalse(contrast(a, b, samples)["passes"])
+
+    def test_training_gate(self):
+        from unittest.mock import patch
+        from subprocess import CompletedProcess
+        from sports_probability.h21 import require_suites
+
+        good = CompletedProcess([], 0, "Ran 2 tests in 0.1s\nOK")
+        for code, output in [
+            (1, "1 failed"),
+            (0, "1 passed, 2 skipped"),
+            (0, "no tests ran"),
+        ]:
+            with patch(
+                "sports_probability.h21.subprocess.run",
+                side_effect=[good, CompletedProcess([], code, output)],
+            ):
+                with self.assertRaises(RuntimeError):
+                    require_suites()

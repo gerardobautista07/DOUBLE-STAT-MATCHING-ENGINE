@@ -5,6 +5,8 @@ from itertools import groupby
 from pathlib import Path
 import hashlib
 import json
+import re
+import subprocess
 import sqlite3
 import sys
 
@@ -242,11 +244,37 @@ def run(db):
         additional_abstentions={
             arm: int((~np.isfinite(p)).sum()) for arm, p in predictions.items()
         },
-        **compare(days[dev], y[dev], predictions)
+        **compare(days[dev], y[dev], predictions),
     )
 
 
+def require_suites():
+    """Fail closed before opening SQLite, including skipped or empty suites."""
+    for command, success in [
+        (["unittest", "discover", "-s", "tests", "-v"], r"Ran [1-9]\d* tests? "),
+        (["pytest", "tests", "-q", "--disable-warnings"], r"\b[1-9]\d* passed\b"),
+    ]:
+        result = subprocess.run(
+            [sys.executable, "-m", *command],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        output = result.stdout
+        if (
+            result.returncode
+            or not re.search(success, output)
+            or re.search(
+                r"skipped=|expected failures=|\d+ (skipped|xfailed|xpassed|deselected)",
+                output,
+            )
+        ):
+            raise RuntimeError(f"H.2 blocked by {command[0]}\n{output}")
+        print(output.strip().splitlines()[-1], file=sys.stderr)
+
+
 if __name__ == "__main__":
+    require_suites()
     db = sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro", uri=True)
     try:
         print(json.dumps(run(db), allow_nan=False, indent=2))
