@@ -33,6 +33,36 @@ def dataset(db):
             raise ValueError("Invalid statistics")
         games.append((day,key[0],key[1],v,int(sum(x>=10 for x in v)>=2),
                       int(" vs. " in r["matchup"]),int(r["season_type"]=="playoffs")))
+    return rolling_examples(games)
+
+
+def shared_dataset(db, snapshot):
+    """Reconciled retrospective inputs only. Stop a prefix at its first missing label."""
+    from data.sports_inputs import prepare
+    prepare(db)
+    rows=db.execute("""SELECT g.game_date,g.espn_player_id,g.event_id,
+        g.pts,g.reb,g.ast,g.dd,g.location,g.season_type
+        FROM dd_snapshot d JOIN sports_dd g
+        ON g.espn_player_id=json_extract(d.context,'$.espn_player_id')
+        WHERE d.snapshot=? AND d.status IN ('CERTIFIED','COUNT_RECONCILED')
+        AND g.game_date<=d.cutoff AND d.cutoff<d.snapshot
+        ORDER BY g.game_date,g.event_id""",(date.fromisoformat(snapshot).isoformat(),))
+    games=[]
+    blocked=set()
+    seen=set()
+    for day,pid,event,pts,reb,ast,label,loc,phase in rows:
+        if (pid,event) in seen:
+            raise ValueError("Duplicate player-game")
+        seen.add((pid,event))
+        if label is None:
+            blocked.add(pid)
+        if pid not in blocked:
+            games.append((date.fromisoformat(day),pid,event,[pts,reb,ast],label,
+                          int(loc=="HOME"),int(phase=="PLAYOFFS")))
+    return rolling_examples(games)
+
+
+def rolling_examples(games):
     games.sort()
     histories = defaultdict(lambda:deque(maxlen=20))
     totals = defaultdict(lambda:[0,0])

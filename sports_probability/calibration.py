@@ -66,7 +66,7 @@ def metrics(y, p):
     )
 
 
-def compare(pc, ps, pt, labels):
+def compare(pc, ps, pt, labels, *, parameters=None):
     """Fit on calibration only. Selection and evaluation are disjoint."""
     yc, ys, yt = labels
 
@@ -77,6 +77,12 @@ def compare(pc, ps, pt, labels):
     sig = LogisticRegression(C=1000).fit(logit(pc), yc)
     iso = IsotonicRegression(out_of_bounds="clip").fit(pc, yc)
     beta = beta_fit(pc, yc)
+    if parameters is not None:
+        parameters.update(
+            sigmoid=[float(sig.coef_[0, 0]), float(sig.intercept_[0])],
+            isotonic=[iso.X_thresholds_.tolist(), iso.y_thresholds_.tolist()],
+            beta=beta.tolist(),
+        )
     methods = {
         "raw": lambda p: p,
         "sigmoid": lambda p: sig.predict_proba(logit(p))[:, 1],

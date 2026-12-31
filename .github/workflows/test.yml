@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements-sports.txt pytest
 
       - name: Run unittest suite
         run: python -m unittest discover -s tests -v

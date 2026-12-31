@@ -8,6 +8,10 @@ from sports_probability.boxscore_stats import SCHEMA
 VIEW = """CREATE VIEW IF NOT EXISTS sports_dd AS
 SELECT g.espn_player_id,g.event_id,g.game_date,g.season_end,g.season_type,
        g.location,g.team_id,g.opponent_id,g.source,
+       COALESCE(b.pts,s.pts) pts,COALESCE(b.reb,s.reb) reb,COALESCE(b.ast,s.ast) ast,
+       CASE WHEN b.pid IS NULL THEN s.minutes_seconds END minutes_seconds,
+       CASE WHEN b.pid IS NULL THEN s.starter END starter,
+       COALESCE(b.source,g.source) label_source,
        CASE WHEN b.pid IS NOT NULL THEN ((b.pts>=10)+(b.reb>=10)+(b.ast>=10)>=2)
        WHEN g.source='ESPN_BOXSCORE'
        THEN ((s.pts>=10)+(s.reb>=10)+(s.ast>=10)>=2) END AS dd
@@ -22,7 +26,7 @@ def prepare(db):
        pid INTEGER,gid TEXT,day TEXT,pts INTEGER,reb INTEGER,ast INTEGER,source TEXT,
        PRIMARY KEY(pid,gid))""")
     old = db.execute("SELECT sql FROM sqlite_master WHERE name='sports_dd'").fetchone()
-    if old and "archive_stats" not in old[0]:
+    if old and "label_source" not in old[0]:
         db.execute("DROP VIEW sports_dd")
     db.execute(VIEW)
 

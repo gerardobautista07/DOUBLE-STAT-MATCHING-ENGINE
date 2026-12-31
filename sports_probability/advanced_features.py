@@ -28,11 +28,8 @@ def advanced_features(db, *, espn_player_id, season_end, season_type,
     result["advanced"] = None
     if result["features"] is None:
         return result
-    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sports_game_stats'").fetchone()
-    stats = "s.pts,s.reb,s.ast,s.minutes_seconds,s.starter" if exists else "NULL,NULL,NULL,NULL,NULL"
-    join = "LEFT JOIN sports_game_stats s USING (espn_player_id,event_id)" if exists else ""
-    rows = db.execute(f"""SELECT g.game_date,g.dd,{stats}
-        FROM sports_dd g {join}
+    rows = db.execute("""SELECT g.game_date,g.dd,g.pts,g.reb,g.ast,g.minutes_seconds,g.starter
+        FROM sports_dd g
         WHERE g.espn_player_id=? AND g.season_end=? AND g.season_type=?
         AND g.game_date<? ORDER BY g.game_date DESC,g.event_id DESC""",
         (str(espn_player_id),season_end,season_type,target_date.isoformat())).fetchall()

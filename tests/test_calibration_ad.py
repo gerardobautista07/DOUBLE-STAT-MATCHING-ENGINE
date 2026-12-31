@@ -24,9 +24,57 @@ class Calibration(unittest.TestCase):
         rows = [(d, [i % 5, i % 7], int(i % 3 == 0)) for d in dates for i in range(105)]
         with self.assertRaises(ValueError):
             run(rows[:-105])
-        r = run(rows)
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        import json
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "v1"
+            r = run(rows, artifact_dir=path)
+            self.assertEqual(len(list(path.glob("*.svg"))), 12)
+            manifest = json.loads((path / "manifest.json").read_text())
+            self.assertEqual(manifest["winner"], r["winner"])
+            self.assertEqual(len(manifest["calibrators"]["ensemble"]["beta"]), 3)
         self.assertEqual(len(r["results"]), 12)
         changed = run([(d, x, 1 - y if d == dates[-1] else y) for d, x, y in rows])
         self.assertEqual(r["winner"], changed["winner"])
         for key, v in r["results"].items():
             self.assertEqual(v["selection"], changed["results"][key]["selection"])
+
+    def test_shared_cutoff_and_gap(self):
+        from data.history_store import connect_history
+        from data.sports_inputs import prepare
+        from sports_probability.bulk_model_pilot import shared_dataset
+
+        db = connect_history(":memory:")
+        self.addCleanup(db.close)
+        prepare(db)
+        db.execute("CREATE TABLE dd_snapshot(snapshot,cutoff,status,context)")
+        db.execute("""INSERT INTO dd_snapshot VALUES('2026-12-30','2026-12-21',
+                   'CERTIFIED','{"espn_player_id":"1"}')""")
+        for i in range(1, 24):
+            day = f"2026-12-{i:02}"
+            db.execute(
+                "INSERT INTO player_games VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    "1",
+                    str(i),
+                    2027,
+                    "REGULAR",
+                    day,
+                    day + "T20:00:00-05:00",
+                    "2",
+                    "3",
+                    "HOME",
+                    1,
+                    "ESPN_BOXSCORE",
+                ),
+            )
+            db.execute(
+                "INSERT INTO sports_game_stats VALUES(?,?,?,?,?,?,?)",
+                ("1", str(i), 11, 11, 11, None, None),
+            )
+        examples = shared_dataset(db, "2026-12-30")
+        self.assertEqual([r[0].day for r in examples], [21])
+        db.execute("DELETE FROM sports_game_stats WHERE event_id='19'")
+        self.assertEqual(shared_dataset(db, "2026-12-30"), [])
