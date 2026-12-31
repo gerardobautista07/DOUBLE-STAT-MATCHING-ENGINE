@@ -1,10 +1,9 @@
 """Adaptador del piloto. Las ventanas y el corte proceden del único resumen SQLite."""
 
-from engine.scenarios import surname, EAST
+from engine.scenarios import EAST
+from data.catalog_context import resolve
 from engine.symbolic_catalog import SYMBOLIC_REFERENCES
-from data.nba_teams import NBA_TEAMS, DIVISIONS
-
-TEAMS = {t["abbreviation"]: t for t in NBA_TEAMS}
+from data.nba_teams import DIVISIONS
 
 
 def build_projections(record):
@@ -63,15 +62,8 @@ def payload(record, phrases=()):
         return None
     if game["game_date"] <= record["cutoff"] or record["team"] == record["opponent"]:
         raise ValueError("Corte o rival incompatible")
-    player = record["full_name"]
-    team = TEAMS[record["team"]]
-    rival = TEAMS[record["opponent"]]
-    extra = {
-        "team_city": team["city"],
-        "team_name": team["nickname"],
-        "opponent_city": rival["city"],
-        "opponent_name": rival["nickname"],
-    }
+    expressions, provenance = resolve(record)
+    extra = {}
     extra.update(
         {
             f"custom_{i}": v
@@ -82,10 +74,7 @@ def payload(record, phrases=()):
     return dict(
         game_date=game["game_date"],
         context=dict(
-            player=player,
-            player_aliases=record.get("verified_aliases", ()),
-            team_aliases=team["aliases"],
-            opponent_aliases=rival["aliases"],
+            **expressions,
             team_division=DIVISIONS.get(record["team"]),
             opponent_division=DIVISIONS.get(record["opponent"]),
             team_conference=(
@@ -96,19 +85,19 @@ def payload(record, phrases=()):
                 if record["opponent"] in EAST
                 else "Western Conference"
             ),
-            first_name=player.split()[0],
-            last_name=surname(player),
-            team=team["name"],
-            opponent=rival["name"],
             arena=game.get("arena"),
-            team_short=record["team"],
-            opponent_short=record["opponent"],
         ),
+        provenance=provenance,
         projections=build_projections(record),
         cutoff=record["cutoff"],
-        contextual_dates={role:record[k] for role,k in (
-            ("since_team_join","verified_team_join"),("since_team_matchup","last_meeting"))
-            if record.get(k)},
+        contextual_dates={
+            role: record[k]
+            for role, k in (
+                ("since_team_join", "verified_team_join"),
+                ("since_team_matchup", "last_meeting"),
+            )
+            if record.get(k)
+        },
         birth_date=(
             record["birth_date"] if record["identity_status"] == "VERIFIED" else None
         ),

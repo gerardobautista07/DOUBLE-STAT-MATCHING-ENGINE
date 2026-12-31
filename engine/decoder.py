@@ -23,6 +23,7 @@ def decode_game(
     verified_debut_date=None,
     cutoff=None,
     contextual_dates=None,
+    provenance=None,
     extra=None
 ):
     """Caller supplies verified identity, dates and same-game projections."""
@@ -112,6 +113,7 @@ def decode_game(
         )
     )
     return {
+        "catalog_sources": provenance or {},
         "catalog": {
             k: {"phrase": v, "ciphers": calculate_gematria(v)}
             for k, v in catalog.items()

@@ -79,6 +79,11 @@ def inventory(db, src):
                 )
                 else "IDENTITY_CONFLICT"
             )
+        if n and c["identity_status"] == "VERIFIED":
+            first, last = nba[n]["PLAYER_FIRST_NAME"], nba[n]["PLAYER_LAST_NAME"]
+            c["nba_identity"] = dict(id=n, first_name=first, last_name=last,
+                full_name=f"{first} {last}", source="https://www.nba.com/players",
+                snapshot=snapshot)
         tid = c["espn_team_id"]
         c.update(
             birth_date=bios.get(p) or official.get("birth"),
