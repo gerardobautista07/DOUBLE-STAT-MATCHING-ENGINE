@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import date
 
 
@@ -145,3 +146,66 @@ def event_date_analysis(event_date: str) -> dict:
             for digit in event.strftime("%Y%m%d")
         ),
     }
+
+
+def digit_sum(number: int) -> int:
+    return sum(int(digit) for digit in str(number))
+
+
+def digital_root(number: int) -> int:
+    while number >= 10:
+        number = digit_sum(number)
+    return number
+
+
+def calendar_interval(start: date, end: date) -> dict:
+    """Intervalo exacto, sin dividir días entre 30 ni 365.
+
+    Meses calendario se anclan al día original, truncando al último día
+    del mes cuando es necesario. Las fechas son inclusivas solo como cortes,
+    la distancia se calcula con diferencia exclusiva de días.
+    """
+    if end < start:
+        raise ValueError("Intervalo invertido")
+    months = (end.year - start.year) * 12 + end.month - start.month
+    def anchor(n):
+        year, month0 = divmod(start.year * 12 + start.month - 1 + n, 12)
+        return date(year, month0 + 1, min(start.day, monthrange(year, month0 + 1)[1]))
+    if anchor(months) > end:
+        months -= 1
+    residual = (end - anchor(months)).days
+    total = (end-start).days
+    return {"total_days": total, "weeks": total//7, "remaining_week_days": total%7,
+            "total_months": months, "years": months//12, "months": months%12,
+            "remaining_days": residual}
+
+
+def date_numerology(value: str) -> dict:
+    """Las seis operaciones de fecha solicitadas; sin concatenaciones implícitas."""
+    d = date.fromisoformat(value)
+    month, day, year = d.month, d.day, d.year
+    century, short_year = divmod(year, 100)
+    values = [
+        ("month_day_century_year", f"{month}+{day}+{century}+{short_year}", month+day+century+short_year),
+        ("month_day_year_digits", f"{month}+{day}+digit_sum({year})", month+day+digit_sum(year)),
+        ("all_digits", f"digit_sum({month:02d}{day:02d}{year:04d})", digit_sum(month)+digit_sum(day)+digit_sum(year)),
+        ("month_day_short_year", f"{month}+{day}+{short_year}", month+day+short_year),
+        ("short_year_digits", f"digit_sum({month})+digit_sum({day})+digit_sum({short_year})", digit_sum(month)+digit_sum(day)+digit_sum(short_year)),
+        ("all_digits_reduced", "digital_root(all_digits)", digital_root(digit_sum(month)+digit_sum(day)+digit_sum(year))),
+    ]
+    return {"date": d.isoformat(), "weekday": ("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")[d.weekday()],
+            "day_of_year": d.timetuple().tm_yday,
+            "days_left_in_year": (date(year,12,31)-d).days,
+            "values": [{"key":key,"operation":operation,"value":number} for key,operation,number in values]}
+
+
+def birthday_context(birth_date: str, reference_date: str) -> dict:
+    """Permite edad y cumpleaños sin inventar una fecha de debut."""
+    birth, reference = date.fromisoformat(birth_date), date.fromisoformat(reference_date)
+    if birth > reference:
+        raise ValueError("Nacimiento posterior al corte")
+    last, upcoming = last_anniversary(birth,reference), next_anniversary(birth,reference)
+    return {"birth_date":birth.isoformat(),"reference_date":reference.isoformat(),
+            "age":calendar_interval(birth,reference),"last_birthday":last.isoformat(),
+            "next_birthday":upcoming.isoformat(),"since_birthday":calendar_interval(last,reference),
+            "until_birthday":calendar_interval(reference,upcoming)}
