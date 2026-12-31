@@ -6,3 +6,8 @@ exactas sin modificar probabilidades. Conservar IDs, corte Eastern, estados
 pendientes, procedencia y todas las plantillas. No fabricar ceros ni debuts.
 No usar cuotas, Telegram, Gemini ni web. Validar cada cambio y ejecutar
 unittest y pytest al cerrar bloques. Los pilotos son retrospectivos.
+
+El corte A–D se documenta en reports/AD.md. Usar requirements-sports.txt para
+incluir los tests ML. Preservar el orden entrenamiento, calibración, selección
+y evaluación. Las ejecuciones históricas no son validación prospectiva.
+Antes de E–G esperar la indicación del usuario.

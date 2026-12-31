@@ -1,3 +1,16 @@
+# Consolidación A–D
+
+[Comparativa, pruebas y límites](reports/AD.md) · [Cobertura](reports/cobertura_AD.json) · [Casos individuales](reports/fase2.md)
+
+Dos motores independientes comparten SQLite. La documentación anterior describe también pilotos históricos.
+Para reproducir la ampliación desde los archivos locales de la captura, instalar
+`pip install -r requirements-sports.txt pytest` y ejecutar, en orden, `python -m data.sports_inputs`,
+`python -m data.archive_context` y `python -m engine.daily_scan`. Los dos primeros requieren
+`.career/history.sqlite`, `.career/box/*.csv`, `.career/Games.csv` y `.career/PlayerStatistics.csv`.
+La base y los archivos de proveedores permanecen locales. Las consultas deportivas se exponen en
+`sports_probability.bulk_model_pilot.shared_dataset(db, snapshot)`. No se deben reutilizar los resultados
+de evaluación para seleccionar configuraciones.
+
 DOUBLE STAT MATCHING ENGINE
 
 Motor automático especializado exclusivamente en Double Doubles (DD) de la NBA. Su objetivo es recopilar, validar y cruzar estadísticas DD, hitos numéricos, fechas y valores gemátricos para encontrar correspondencias exactas y verificables.
