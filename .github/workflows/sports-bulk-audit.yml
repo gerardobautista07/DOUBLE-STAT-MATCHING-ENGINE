@@ -1,0 +1,51 @@
+name: Sports Bulk Archive Audit
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths: ['.github/workflows/sports-bulk-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download and audit archives
+        run: |
+          python - <<'PY'
+          import hashlib,json,tempfile,urllib.request
+          from pathlib import Path
+          from sports_probability.bulk_audit import audit
+          base="https://github.com/sportsdataverse/sportsdataverse-data/releases/download/"
+          report=[]
+          with tempfile.TemporaryDirectory() as tmp:
+              for year in range(2020,2028):
+                  for family,tag,stem in (("NBA","nba_stats_player_game_logs","player_game_logs"),("ESPN","espn_nba_player_boxscores","player_box")):
+                      url=f"{base}{tag}/{stem}_{year}.csv"
+                      row=dict(season_end=year,family=family,url=url)
+                      try:
+                          with urllib.request.urlopen(url,timeout=45) as response:
+                              raw=response.read(100_000_001)
+                          if len(raw)>100_000_000:
+                              raise ValueError("Archive exceeds limit")
+                          path=Path(tmp)/"archive.csv"
+                          path.write_bytes(raw)
+                          row.update(audit(path,family))
+                          row["sha256"]=hashlib.sha256(raw).hexdigest()
+                      except Exception as exc:
+                          row.update(status="UNAVAILABLE_OR_INVALID",error=str(exc))
+                      report.append(row)
+                      print(json.dumps(row),flush=True)
+          Path("output").mkdir(exist_ok=True)
+          Path("output/bulk-audit.json").write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bulk-audit
+          path: output/
+          retention-days: 14
