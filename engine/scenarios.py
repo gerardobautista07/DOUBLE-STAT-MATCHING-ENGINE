@@ -9,7 +9,7 @@ from data.history_store import iso_date
 from data.season_calendar import in_season
 from engine.gematria import calculate_gematria, normalize_text
 
-WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 OUTCOMES = ("PLAYS_DD", "PLAYS_NO_DD", "DNP")
 
 
