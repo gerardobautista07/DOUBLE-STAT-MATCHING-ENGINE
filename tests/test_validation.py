@@ -1,0 +1,76 @@
+import unittest
+from datetime import datetime
+from unittest.mock import patch
+from data.prospective import register, followup, EAST
+from data.history_store import connect_history
+from data.sports_inputs import prepare
+from engine.validation import evaluate
+
+
+class Validation(unittest.TestCase):
+    def test_control(self):
+        rows = [
+            dict(
+                player=str(i),
+                event=day,
+                day=day,
+                dd=i % 2,
+                baseline=0.3,
+                grade="A",
+                primary=True,
+                direct=False,
+                bridges=True,
+            )
+            for day in ("2026-11-01", "2026-12-01")
+            for i in range(10)
+        ]
+        result = evaluate(rows, iterations=9)
+        self.assertEqual(result["negative"]["n"], 10)
+        self.assertEqual(result["controls"]["A"]["p_bonferroni"], 1)
+        with self.assertRaises(ValueError):
+            evaluate(rows + rows[:1])
+
+    @patch("data.prospective.datetime")
+    def test_freeze(self, clock):
+        db = connect_history(":memory:")
+        self.addCleanup(db.close)
+        prepare(db)
+        clock.now.return_value = datetime(2026, 12, 30, tzinfo=EAST)
+        row = dict(
+            player=dict(
+                player_id="p",
+                espn_player_id="1",
+                cutoff="2026-12-29",
+                next_game=dict(
+                    game_id="e", game_date="2026-12-31", team_id="2", opponent_id="3"
+                ),
+            ),
+            sports={"probability": 0.2},
+            grade=None,
+            availability="UNKNOWN",
+        )
+        self.assertTrue(register(db, row))
+        row["sports"]["probability"] = 0.9
+        self.assertFalse(register(db, row))
+        self.assertEqual(followup(db)["unresolved"], 1)
+        clock.now.return_value = datetime(2027, 1, 1, tzinfo=EAST)
+        db.execute(
+            "INSERT INTO player_games VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "1",
+                "e",
+                2027,
+                "REGULAR",
+                "2026-12-31",
+                "2026-12-31T20:00:00-05:00",
+                "2",
+                "3",
+                "HOME",
+                0,
+                "ESPN_BOXSCORE",
+            ),
+        )
+        db.execute("INSERT INTO sports_game_stats VALUES('1','e',1,2,3,10,0)")
+        self.assertEqual(followup(db)["scored"], 1)
+        row["player"]["next_game"]["game_id"] = "other"
+        self.assertFalse(register(db, row))
