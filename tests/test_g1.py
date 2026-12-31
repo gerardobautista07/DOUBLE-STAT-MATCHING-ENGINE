@@ -181,3 +181,47 @@ class Experimental(unittest.TestCase):
         self.assertEqual(calendar["birthday"]["last_birthday"], "2026-02-28")
         self.assertEqual(len(calendar["game"]["values"]), 6)
         self.assertIsNone(calendar["debut"])
+
+
+class ArchivedMetadata(unittest.TestCase):
+    def test_only_fill_verified_gaps(self):
+        from data.catalog_enrichment import enrich
+        from engine.universal import export
+
+        game = dict(
+            game_id="g",
+            team_id="1",
+            opponent_id="2",
+            game_date="2026-12-31",
+            location="HOME",
+            season_type="REGULAR",
+            season_end=2027,
+            team_city="Verified",
+        )
+        p = dict(
+            nba_player_id=7,
+            identity_status="VERIFIED",
+            full_name="José Luis Pérez",
+            next_game=game,
+        )
+        source = dict(
+            game,
+            url="fixture",
+            team_city="Unexpected",
+            opponent_city="Boston",
+            opponent_id="3",
+        )
+        metadata = dict(
+            names={"7": dict(first_name="José Luis", last_name="Pérez")},
+            events={"g/1": source},
+            observed_at="fixture",
+        )
+        enrich(p, metadata)
+        self.assertEqual(p["nba_identity"]["first_name"], "José Luis")
+        self.assertNotIn("opponent_city", game)
+        source["opponent_id"] = "2"
+        enrich(p, metadata)
+        self.assertEqual(game["team_city"], "Verified")
+        self.assertEqual(game["opponent_city"], "Boston")
+        with self.assertRaises(ValueError):
+            export(None, None, None, freeze=True, metadata=metadata)

@@ -60,7 +60,9 @@ def detail(row):
     )
 
 
-def export(db, snapshot, folder, model=None, freeze=False):
+def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
+    if metadata and freeze:
+        raise ValueError("Retrospective metadata cannot be frozen")
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
     index = []
@@ -68,7 +70,7 @@ def export(db, snapshot, folder, model=None, freeze=False):
     with db, gzip.open(
         folder / "jugadores.jsonl.gz", "wt", encoding="utf8", compresslevel=3
     ) as f:
-        for row in daily(db, snapshot, model):
+        for row in daily(db, snapshot, model, metadata):
             index.append(detail(row))
             if freeze:
                 new += int(register(db, row))
@@ -95,6 +97,7 @@ def export(db, snapshot, folder, model=None, freeze=False):
         writer.writerows(index)
     summary = dict(
         snapshot=snapshot,
+        metadata_observed_at=metadata["observed_at"] if metadata else None,
         cutoff=index[0]["corte"],
         roster=len(index),
         evaluated=sum(r["probabilidad_si_juega"] is not None for r in index),
@@ -139,6 +142,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", default="informes/universal")
     parser.add_argument("--model")
     parser.add_argument("--restore")
+    parser.add_argument("--metadata", type=Path)
     parser.add_argument("--freeze", action="store_true")
     args = parser.parse_args()
     model = None
@@ -153,4 +157,13 @@ if __name__ == "__main__":
             with open(args.restore) as ledger:
                 restore(db, ledger)
         snapshot = args.snapshot or latest_snapshot(db)
-        print(export(db, snapshot, args.out, model, args.freeze))
+        print(
+            export(
+                db,
+                snapshot,
+                args.out,
+                model,
+                args.freeze,
+                json.loads(args.metadata.read_text()) if args.metadata else None,
+            )
+        )

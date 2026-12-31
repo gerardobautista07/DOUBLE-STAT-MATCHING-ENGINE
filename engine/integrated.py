@@ -45,7 +45,9 @@ def combine(player, history, model=None):
     return row
 
 
-def daily(db, snapshot, model=None):
+def daily(db, snapshot, model=None, metadata=None):
+    if metadata and metadata["snapshot"] != snapshot:
+        raise ValueError("Metadata for a different roster")
     from data.sports_inputs import prepare
 
     prepare(db)
@@ -53,6 +55,10 @@ def daily(db, snapshot, model=None):
     for p in roster(db, snapshot):
         if histories is None:
             histories = inputs(db, p["cutoff"])
+        if metadata:
+            from data.catalog_enrichment import enrich
+
+            enrich(p, metadata)
         row = combine(p, histories.get(p.get("espn_player_id"), []), model)
         if "history_error" in p:
             row["warnings"].append(p["history_error"])
