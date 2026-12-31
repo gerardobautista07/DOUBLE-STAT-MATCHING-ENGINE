@@ -153,7 +153,7 @@ class CachedESPN:
         return payload
 
 
-def collect_day(day, fetch, active_ids):
+def collect_day(day, fetch, active_ids, sports_rows=None):
     """Dos fechas fuente para cubrir agrupaciones UTC; IDs deduplicados."""
     day = iso_date(day)
     requested = date.fromisoformat(day)
@@ -174,15 +174,24 @@ def collect_day(day, fetch, active_ids):
                 raise ValueError("Evento duplicado con distinto contexto.")
             schedule[key] = context
     records, dnp, failures = [], set(), []
+    sports_errors = []
     for key, context in sorted(schedule.items()):
         try:
-            rows, absent = parse_boxscore(fetch("summary", {"event": key}), context, active_ids)
+            payload = fetch("summary", {"event": key})
+            rows, absent = parse_boxscore(payload, context, active_ids)
+            if sports_rows is not None:
+                try:
+                    from sports_probability.boxscore_stats import extract_stats
+                    sports_rows.extend(extract_stats(payload, context, active_ids))
+                except Exception as error:
+                    sports_errors.append({"event_id": key, "error": str(error)})
             records.extend(rows)
             dnp.update(absent)
         except Exception as error:
             failures.append({"event_id": key, "error": str(error)})
     return records, {"date": day, "scheduled": len(schedule),
                      "successful": len(schedule)-len(failures), "errors": failures,
+                     "sports_errors": sports_errors,
                      "played_ids": sorted({row["espn_player_id"] for row in records}),
                      "explicit_dnp_ids": sorted(dnp), "rows": len(records),
                      "dd": sum(row["dd"] for row in records)}
@@ -241,10 +250,18 @@ def main():
         current = args.start
         while current <= args.end:
             try:
-                rows, report = collect_day(current.isoformat(), fetch, active)
+                sports_rows = []
+                rows, report = collect_day(current.isoformat(), fetch, active, sports_rows)
                 if args.expected_games is not None and report["scheduled"] != args.expected_games:
                     raise ValueError(f"Marcador no coincide con conteo externo: {report['scheduled']} != {args.expected_games}")
                 persist_observations(db, rows, current.isoformat())
+                try:
+                    from sports_probability.boxscore_stats import persist_stats
+                    persist_stats(db, sports_rows)
+                    report["sports_rows"] = len(sports_rows)
+                except Exception as error:
+                    report["sports_errors"].append({"error": str(error)})
+                    report["sports_rows"] = 0
             except Exception as error:
                 report = {"date": current.isoformat(), "errors": [{"error": str(error)}]}
             reports.append(report)
