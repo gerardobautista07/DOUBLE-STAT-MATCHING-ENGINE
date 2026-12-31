@@ -1,0 +1,49 @@
+name: Sports CDN Reference Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths: ['.github/workflows/sports-cdn-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_sports_cdn_reference.py' -v
+      - name: Probe historical CDN coverage
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from sports_probability.cdn_reference import fetch_boxscore, player_evidence
+          report = []
+          for gid in ("0021900001","0022300001","0022400001","0042300401"):
+              row = {"game_id":gid}
+              try:
+                  payload = fetch_boxscore(gid)
+                  game = payload["game"]
+                  players = [p for side in ("homeTeam","awayTeam") for p in game[side]["players"] if str(p["played"])=="1"]
+                  if not players:
+                      raise ValueError("No participating players")
+                  row["evidence"] = [player_evidence(payload,game_id=gid,nba_player_id=p["personId"]) for p in players]
+                  row["status"] = "PARSED_FINAL_BOXSCORE"
+              except Exception as exc:
+                  row["status"] = "UNAVAILABLE_OR_INVALID"
+                  row["error"] = str(exc)
+              report.append(row)
+          Path("output").mkdir(exist_ok=True)
+          Path("output/cdn-reference-probe.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps([{k:v for k,v in r.items() if k!="evidence"} | {"players":len(r.get("evidence",[]))} for r in report],indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdn-reference-probe
+          path: output/
+          retention-days: 14
