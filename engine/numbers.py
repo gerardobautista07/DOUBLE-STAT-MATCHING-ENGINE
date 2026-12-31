@@ -71,3 +71,19 @@ def numeric_relations(value):
     return [{"input": value, "operation": op, "output": result}
             for op, result in candidates
             if result is not None and result <= MAX_NUMBER]
+
+
+def numerical_paths(value):
+    """Direct and one-step paths plus the predefined prime-index triangular chain.
+
+    No arbitrary recursive expansion or inverse cycles.
+    """
+    value = _integer(value)
+    yield {"operation":"EXACT_EQUALITY","output":value,"path":[]}
+    for step in numeric_relations(value):
+        yield {"operation":step["operation"],"output":step["output"],"path":[step]}
+        if step["operation"] == "PRIME_INDEX":
+            for second in numeric_relations(step["output"]):
+                if second["operation"] == "NTH_TRIANGULAR" and second["output"] != value:
+                    yield {"operation":"PRIME_INDEX_THEN_NTH_TRIANGULAR",
+                           "output":second["output"],"path":[step,second]}
