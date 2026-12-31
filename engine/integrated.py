@@ -1,9 +1,7 @@
 """One pass per roster. Keep separate estimates and link them by player and game."""
 
-import json
 from data.decoder_adapter import payload
-from engine.daily_scan import scan_active_roster
-from engine.scenarios import historical_dd
+from engine.daily_scan import scan_active_roster, roster
 from sports_probability.daily import inputs, forecast
 
 
@@ -48,27 +46,13 @@ def combine(player, history, model=None):
 
 
 def daily(db, snapshot, model=None):
-    records = db.execute(
-        """SELECT candidate_key,cutoff,context FROM dd_snapshot
-              WHERE snapshot=? ORDER BY candidate_key""",
-        (snapshot,),
-    ).fetchall()
-    if not records or len({r[1] for r in records}) != 1:
-        raise ValueError("Empty or inconsistent snapshot")
-    histories = inputs(db, records[0][1])
-    for key, cutoff, context in records:
-        try:
-            p = historical_dd(db, key, snapshot)
-        except (ValueError, KeyError, RuntimeError) as exc:
-            p = dict(
-                json.loads(context),
-                coverage="PENDING",
-                cutoff=cutoff,
-                observed=None,
-                debut_date=None,
-                history_error=str(exc),
-            )
-        p["player_id"] = key
+    from data.sports_inputs import prepare
+
+    prepare(db)
+    histories = None
+    for p in roster(db, snapshot):
+        if histories is None:
+            histories = inputs(db, p["cutoff"])
         row = combine(p, histories.get(p.get("espn_player_id"), []), model)
         if "history_error" in p:
             row["warnings"].append(p["history_error"])

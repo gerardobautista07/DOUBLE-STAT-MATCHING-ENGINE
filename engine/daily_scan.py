@@ -45,18 +45,10 @@ def scan_active_roster(players, load_context):
 
 def scan_sqlite(db, snapshot):
     from data.decoder_adapter import payload
-    from engine.scenarios import historical_dd
 
-    keys = db.execute(
-        """SELECT candidate_key FROM dd_snapshot WHERE snapshot=?
-        ORDER BY status='CERTIFIED' DESC, candidate_key""",
-        (snapshot,),
-    ).fetchall()
-    if not keys:
-        raise ValueError("Captura vacía")
     players = []
-    for (key,) in keys:
-        player = historical_dd(db, key, snapshot)
+    for player in roster(db, snapshot):
+        key = player["player_id"]
         player.update(
             player_id=key,
             sources={
@@ -78,7 +70,7 @@ def scan_sqlite(db, snapshot):
                 ),
                 "game": (
                     f"https://www.espn.com/nba/game/_/gameId/{player['next_game']['game_id']}"
-                    if player.get("next_game")
+                    if (player.get("next_game") or {}).get("game_id")
                     else None
                 ),
             },
@@ -104,6 +96,81 @@ def scan_sqlite(db, snapshot):
     return report
 
 
+def roster(db, snapshot):
+    """Union of active inventory and snapshots. Missing or invalid contexts stay visible."""
+    import json
+    from datetime import date, timedelta
+    from engine.scenarios import historical_dd
+
+    inventory = {
+        r["candidate_key"]: dict(r)
+        for r in db.execute(
+            "SELECT * FROM active_inventory WHERE snapshot_date=?", (snapshot,)
+        )
+    }
+    records = {
+        key: (cutoff, context)
+        for key, cutoff, context in db.execute(
+            "SELECT candidate_key,cutoff,context FROM dd_snapshot WHERE snapshot=?",
+            (snapshot,),
+        )
+    }
+    if not inventory and not records:
+        raise ValueError("Captura vacía")
+    if len({v[0] for v in records.values()}) > 1:
+        raise ValueError("Cortes incompatibles")
+    cutoff = next(
+        (v[0] for v in records.values()),
+        str(date.fromisoformat(snapshot) - timedelta(days=1)),
+    )
+    for key in sorted(inventory.keys() | records.keys()):
+        base = inventory.get(key, {})
+        try:
+            if key not in records:
+                raise ValueError("MISSING_SNAPSHOT")
+            player = historical_dd(db, key, snapshot)
+            if base and any(
+                player.get(f) != base[f] for f in ("nba_player_id", "espn_player_id")
+            ):
+                raise ValueError("SNAPSHOT_IDENTITY_CONFLICT")
+        except (ValueError, KeyError, RuntimeError, TypeError, IndexError) as exc:
+            raw = records.get(key, (None, "{}"))[1]
+            try:
+                context = json.loads(raw)
+            except (ValueError, TypeError):
+                context = {}
+            if (
+                not isinstance(context, dict)
+                or str(exc) == "SNAPSHOT_IDENTITY_CONFLICT"
+            ):
+                context = {}
+            player = dict(
+                nba_player_id=None, espn_player_id=None, full_name=key, next_game=None
+            )
+            player.update(context)
+            player.update(base)
+            if not isinstance(player.get("next_game"), dict):
+                player["next_game"] = None
+            player.update(
+                audit={},
+                coverage="PENDING",
+                cutoff=cutoff,
+                observed=None,
+                sports_observed=None,
+                debut_date=None,
+                history_error=str(exc),
+            )
+        player["player_id"] = key
+        yield player
+
+
+def latest_snapshot(db):
+    return db.execute(
+        """SELECT max(day) FROM (
+        SELECT max(snapshot_date) day FROM active_inventory UNION ALL SELECT max(snapshot) FROM dd_snapshot)"""
+    ).fetchone()[0]
+
+
 if __name__ == "__main__":
     import argparse, gzip, json
     from pathlib import Path
@@ -115,9 +182,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     db = connect_history(args.db)
     try:
-        report = scan_sqlite(
-            db, db.execute("SELECT max(snapshot) FROM dd_snapshot").fetchone()[0]
-        )
+        report = scan_sqlite(db, latest_snapshot(db))
     finally:
         db.close()
     args.out.mkdir(exist_ok=True, parents=True)

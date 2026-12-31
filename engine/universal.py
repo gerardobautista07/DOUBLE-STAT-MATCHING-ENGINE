@@ -11,6 +11,7 @@ from data.history_store import connect_history
 from data.decoder_adapter import build_projections
 from data.prospective import register, followup
 from engine.integrated import daily
+from engine.daily_scan import latest_snapshot
 
 
 def detail(row):
@@ -151,8 +152,5 @@ if __name__ == "__main__":
 
             with open(args.restore) as ledger:
                 restore(db, ledger)
-        snapshot = (
-            args.snapshot
-            or db.execute("SELECT max(snapshot) FROM dd_snapshot").fetchone()[0]
-        )
+        snapshot = args.snapshot or latest_snapshot(db)
         print(export(db, snapshot, args.out, model, args.freeze))
