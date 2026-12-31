@@ -19,6 +19,9 @@ def run_daily_scan(db, scoreboard, reference, history_seasons):
     schedule = scheduled_contexts(scoreboard)
     years = tuple(history_seasons)
 
+    from nba_api.stats.static import players as nba_players
+    identities={str(p["id"]):p for p in nba_players.get_players()}
+
     def load(player):
         games = [g for g in schedule.get(player["espn_team_id"], [])
                  if g["game_date"] >= reference]
@@ -33,9 +36,20 @@ def run_daily_scan(db, scoreboard, reference, history_seasons):
         player["next_game"] = game
         projections = (build_projections(db, aid, game, years) if aid and game["game_date"] == reference else
                        [{"scope": "history", "coverage_status": "IDENTITY_PENDING" if not aid else "FUTURE_CUTOFF_PENDING"}])
+        context={"player":player["full_name"],"team":game["team"],
+                 "opponent":game["opponent"],"arena":game["arena"]}
+        for role in ("team","opponent"):
+            for suffix in ("city","short","abbreviation"):
+                key=role+"_"+suffix
+                if game.get(key):
+                    context[key]=game[key]
+        identity=identities.get(str(player.get("nba_player_id")))
+        if identity and identity["full_name"]==player["full_name"]:
+            for key in ("first_name","last_name"):
+                if identity.get(key):
+                    context[key]=identity[key]
         return {"game_date": game["game_date"],
-                "context": {"player": player["full_name"], "team": game["team"],
-                            "opponent": game["opponent"], "arena": game["arena"]},
+                "context": context,
                 "projections": projections,
                 "birth_date": profile.get("birthday", {}).get("birth_date"),
                 "verified_debut_date": profile.get("debut", {}).get("date")}
