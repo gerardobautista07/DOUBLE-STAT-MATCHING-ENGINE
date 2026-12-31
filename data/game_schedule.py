@@ -27,7 +27,7 @@ def scheduled_contexts(payload):
                        "season_end": int(season["year"]), "season_type": competition_type,
                        "location": side.upper(), "team_id": team_id,
                        "opponent_id": str(rival["id"]),
-                       "team": team["displayName"], "opponent": rival["displayName"],
+                       "team": team.get("displayName"), "opponent": rival.get("displayName"),
                        "arena": game.get("venue", {}).get("fullName")}
                 for role, source in (("team",team),("opponent",rival)):
                     for suffix, field in (("city","location"),("short","name"),("abbreviation","abbreviation")):

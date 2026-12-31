@@ -11,6 +11,13 @@ from engine.convergence import (
     ranked_links,
 )
 from engine.gematria import calculate_gematria
+from engine.dates import (
+    birthday_context,
+    date_numerology,
+    calendar_interval,
+    last_anniversary,
+    next_anniversary,
+)
 
 
 def decode_game(
@@ -125,7 +132,21 @@ def decode_game(
         for item in scan_milestones(projection, catalog)
         if item["counter"] == "dd"
     ]
+    calendar = {
+        "game": date_numerology(game_date),
+        "birthday": birthday_context(birth_date, game_date) if birth_date else None,
+        "debut": None,
+    }
+    if verified_debut_date:
+        debut = date.fromisoformat(verified_debut_date)
+        calendar["debut"] = dict(
+            date=verified_debut_date,
+            elapsed=calendar_interval(debut, day),
+            previous=str(last_anniversary(debut, day)),
+            upcoming=str(next_anniversary(debut, day)),
+        )
     return {
+        "calendar": calendar,
         "sports_dd_milestones": sports_matches,
         "catalog_sources": provenance or {},
         "catalog": {

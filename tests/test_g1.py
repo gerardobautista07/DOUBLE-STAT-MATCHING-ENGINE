@@ -147,3 +147,37 @@ class Counters(unittest.TestCase):
         summarize(p, date(2026, 12, 29), sports=sports)
         self.assertIsNone(sports[career])
         self.assertIsNotNone(sports["total / HOME"])
+
+
+class Experimental(unittest.TestCase):
+    def test_prior_roles_and_bootstrap(self):
+        from sports_probability.role_proxy import prior_roles
+        from sports_probability.monte_carlo import simulate_dd
+        from sports_probability.dd_pathways import joint_pathways
+
+        rows = [
+            dict(date=i, player_id="1", game_id=str(i), position=pos)
+            for i, pos in enumerate(("SF", "PG", "C"))
+        ]
+        result = list(prior_roles(rows))
+        self.assertIsNone(result[0]["role_proxy"])
+        self.assertEqual(result[-1]["role_proxy"], {"SF": 0.5, "PG": 0.5})
+        self.assertFalse(result[-1]["pregame_verified"])
+        stats = [(10, 0, 10), (10, 0, 0)] * 10
+        simulated = simulate_dd(stats, draws=1000)
+        self.assertAlmostEqual(
+            simulated["exact_weighted_rate"], joint_pathways(stats)["dd"]
+        )
+
+    def test_calendar_without_invented_debut(self):
+        decoded = decode_game(
+            player_id="test",
+            game_date="2026-02-28",
+            context={},
+            birth_date="2000-02-29",
+            projections=[],
+        )
+        calendar = decoded["calendar"]
+        self.assertEqual(calendar["birthday"]["last_birthday"], "2026-02-28")
+        self.assertEqual(len(calendar["game"]["values"]), 6)
+        self.assertIsNone(calendar["debut"])

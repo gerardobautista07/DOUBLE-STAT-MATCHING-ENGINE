@@ -20,7 +20,7 @@ def player_names(record):
     if pid and record.get("identity_status") == "VERIFIED":
         stored = record.get("nba_identity") or {}
         if str(stored.get("id")) == str(pid) and all(
-            stored.get(k) for k in ("first_name", "last_name")
+            stored.get(k) for k in ("first_name", "last_name", "full_name")
         ):
             return stored
         cached = static_players().get(str(pid))
