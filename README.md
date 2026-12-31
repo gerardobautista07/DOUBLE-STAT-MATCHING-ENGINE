@@ -128,3 +128,17 @@ El selector de temporadas del game log se utiliza como índice de años candidat
 Primer piloto de perfiles (run 52852445246): 528 fichas con nacimiento de 537 candidatos; nueve sin ID ESPN. 52 candidatos con selector de años reconocido, 418 pares jugador-temporada ofrecidos y 4,922 filas de índice; los dos casos que devuelven solo un filtro de liga se conservan sin declarar cero partidos. Los 2,234 registros jugador-partido anteriores permanecen intactos.
 
 `engine/dates.py` incluye las seis descomposiciones numéricas solicitadas, intervalos calendario exactos, días/semanas y aniversarios (29 de febrero se observa el 28 en años no bisiestos; si la referencia es el aniversario, el intervalo es cero). `data/profile_dates.py` produce contexto para la fecha actual con DOB observado en ESPN y debut oficial solo cuando se identifica el encuentro correspondiente en la base. No utiliza una instantánea de roster posterior al corte ni trata un perfil como identidad NBA reconciliada. El reporte no genera predicciones.
+
+## Ampliación del alcance: predicción deportiva independiente de DD
+
+Premisa aprobada el 30 de diciembre de 2026: la gematría genera alertas de hitos y convergencias; el modelo deportivo estima independientemente la probabilidad de alcanzar el DD en el próximo partido. El respaldo deportivo contextualiza la alerta, sin atribuir capacidad predictiva a la gematría sin evidencia.
+
+- Cobertura: todos los jugadores activos con próximo encuentro; conservar también los casos sin alerta gemátrica y los casos con datos insuficientes.
+- Reutilizar la infraestructura histórica, identidades, calendarios y registros reconciliados. PTS, REB, AST, minutos y otras variables deportivas son insumos internos, no mercados ni objetivos independientes. Documentar la definición DD del proyecto y distinguirla del DD oficial de cinco categorías.
+- Variables candidatas: tasas históricas y recientes, localía, rival, minutos, titularidad, descanso, ritmo, rotaciones y disponibilidad conocida antes del partido. No utilizar cuotas ni odds.
+- Desarrollar en paralelo un baseline de frecuencias ajustadas, regresión logística y modelos candidatos de árboles/boosting y simulación; seleccionar por rendimiento fuera de muestra, no por complejidad.
+- Validar cronológicamente sin fuga de información; conservar predicciones prepartido, versiones de datos/modelo y resultados posteriores. Medir Brier score, log loss, calibración y discriminación; comparar con baselines. Diferenciar probabilidad condicionada a jugar de probabilidad incondicional cuando existan datos de disponibilidad.
+- No incorporar gematría, numerología ni puntuaciones de convergencia como variables del porcentaje deportivo. Reportar alerta, evidencia y probabilidad por separado; estudiar el valor incremental de las alertas mediante comparaciones fuera de muestra entre probabilidades deportivas similares, controlando multiplicidad.
+- No publicar porcentajes inventados ni certificar cobertura incompleta. La alta capacidad predictiva es un objetivo sujeto a validación, no una garantía.
+
+Estado: alcance aprobado; implementación, entrenamiento y validación pendientes. Mantener intacta la rama main durante el desarrollo piloto.
