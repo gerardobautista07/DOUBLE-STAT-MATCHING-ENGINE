@@ -1,4 +1,5 @@
 """Convergence of evidence within one explicitly supplied game scenario."""
+
 from engine.gematria import normalize_text
 
 
@@ -8,9 +9,17 @@ def group_convergences(milestone_rows, temporal_rows):
     for family, rows in (("milestone", milestone_rows), ("temporal", temporal_rows)):
         for row in rows:
             key = (normalize_text(row["expression"]), row["value"])
-            group = groups.setdefault(key, {"expression": row["expression"],
-                "value": row["value"], "evidence": [], "origins": set(),
-                "families": set(), "conditions": set()})
+            group = groups.setdefault(
+                key,
+                {
+                    "expression": row["expression"],
+                    "value": row["value"],
+                    "evidence": [],
+                    "origins": set(),
+                    "families": set(),
+                    "conditions": set(),
+                },
+            )
             if family == "milestone":
                 # Different statistical scopes may describe the same underlying event.
                 origin = (family, row["counter"])
@@ -32,8 +41,15 @@ def group_convergences(milestone_rows, temporal_rows):
         group["conditions"] = sorted(group["conditions"])
         group["cross_domain"] = len(group["families"]) > 1
         result.append(group)
-    return sorted(result, key=lambda g: (-int(g["cross_domain"]),
-        -g["distinct_origins"], g["value"], g["expression"]))
+    return sorted(
+        result,
+        key=lambda g: (
+            -int(g["cross_domain"]),
+            -g["distinct_origins"],
+            g["value"],
+            g["expression"],
+        ),
+    )
 
 
 def expression_chains(milestone_rows, temporal_rows):
@@ -46,12 +62,23 @@ def expression_chains(milestone_rows, temporal_rows):
     for family, rows in (("milestone", milestone_rows), ("temporal", temporal_rows)):
         for row in rows:
             key = normalize_text(row["expression"])
-            group = groups.setdefault(key, {"expression": row["expression"],
-                "values": set(), "origins": set(), "families": set(), "evidence": []})
+            group = groups.setdefault(
+                key,
+                {
+                    "expression": row["expression"],
+                    "values": set(),
+                    "origins": set(),
+                    "families": set(),
+                    "evidence": [],
+                },
+            )
             group["values"].add(row["value"])
             group["families"].add(family)
-            origin = ((family, row["counter"]) if family == "milestone"
-                      else (family, row["start_date"], row["end_date"]))
+            origin = (
+                (family, row["counter"])
+                if family == "milestone"
+                else (family, row["start_date"], row["end_date"])
+            )
             group["origins"].add(origin)
             item = {"family": family, **row}
             if item not in group["evidence"]:
@@ -65,5 +92,64 @@ def expression_chains(milestone_rows, temporal_rows):
         group["families"] = sorted(group["families"])
         group["cross_domain"] = len(group["families"]) > 1
         result.append(group)
-    return sorted(result, key=lambda g: (-int(g["cross_domain"]),
-        -g["distinct_origins"], -len(g["values"]), g["expression"]))
+    return sorted(
+        result,
+        key=lambda g: (
+            -int(g["cross_domain"]),
+            -g["distinct_origins"],
+            -len(g["values"]),
+            g["expression"],
+        ),
+    )
+
+
+def ranked_links(milestones, temporal):
+    """Una entrada por valor. No inflar la fuerza con alias ni grupos solapados."""
+    groups = {}
+    for origin, rows in (("milestone", milestones), ("date", temporal)):
+        for index, row in enumerate(rows):
+            key = row["value"]
+            if key < 10:
+                continue
+            group = groups.setdefault(
+                key, dict(value=key, roles=set(), direct=set(), references=[])
+            )
+            role = row["expression_role"]
+            family = (
+                role.split("_")[0]
+                if role.startswith(("team_", "opponent_", "player_"))
+                else role
+            )
+            if family in ("first_name", "last_name", "first_name_dd", "last_name_dd"):
+                family = "player"
+            direct = (
+                row["operation"] == "EXACT_EQUALITY"
+                if origin == "milestone"
+                else not row["operation"].startswith("CONCAT")
+            )
+            families = {family, origin}
+            if origin == "milestone" and direct and row["counter"] == "dd":
+                group["direct_dd"] = True
+            group["roles"].update(families)
+            if direct:
+                group["direct"].update(families)
+            group["references"].append([origin, index])
+    result = []
+    for group in groups.values():
+        if "milestone" not in group["roles"] or len(group["roles"]) < 3:
+            continue
+        for k in ("roles", "direct"):
+            group[k] = sorted(group[k])
+        group["primary"] = bool(group.get("direct_dd") and "date" in group["direct"])
+        result.append(group)
+    return sorted(
+        result,
+        key=lambda g: (
+            -int(g["primary"]),
+            -int(g.get("direct_dd", False)),
+            -int("milestone" in g["direct"]),
+            -len(g["direct"]),
+            -len(g["roles"]),
+            g["value"],
+        ),
+    )

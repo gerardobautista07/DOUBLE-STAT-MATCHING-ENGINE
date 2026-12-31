@@ -25,7 +25,19 @@ jobs:
           path: .career/history.sqlite
           key: dd-sqlite-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: dd-sqlite-v1-
-      - run: python -m data.history_sync
+      - uses: actions/cache@v4
+        with:
+          path: .career/nba
+          key: nba-acts-v1-${{ github.run_id }}
+          restore-keys: nba-acts-v1-
+      - name: Sincronizar y contrastar con actas NBA
+        run: |
+          mkdir -p .career
+          for file in Games.csv PlayerStatistics.csv; do
+            curl --fail --location --retry 2 --silent --show-error "https://api.kaggle.com/v1/datasets/download/eoinamoore/historical-nba-data-and-player-box-scores/$file" -o ".career/$file"
+          done
+          python -m data.history_sync --archive-dir .career
+      - run: python -m engine.daily_scan
       - uses: actions/upload-artifact@v4
         with:
           name: cobertura

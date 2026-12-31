@@ -2,10 +2,10 @@
 from functools import lru_cache
 import argparse
 import json
-from calendar import monthrange
+from engine.dates import calendar_interval
 from collections import defaultdict
 from datetime import date, timedelta
-from math import isqrt
+from engine.numbers import numeric_relations
 from pathlib import Path
 
 from data.nba_teams import NBA_TEAMS
@@ -38,17 +38,8 @@ def calendar_values(day):
 
 
 def interval(start, end):
-    months = (end.year - start.year) * 12 + end.month - start.month
-
-    def shift(n):
-        year, month = divmod(start.month - 1 + n, 12)
-        year += start.year
-        return date(year, month + 1, min(start.day, monthrange(year, month + 1)[1]))
-
-    if shift(months) > end:
-        months -= 1
-    days = (end - start).days
-    rest = (end - shift(months)).days
+    parts=calendar_interval(start,end)
+    months,days,rest=parts["total_months"],parts["total_days"],parts["remaining_days"]
     result = {"días": days, "semanas completas": days // 7,
               "meses": months, "días residuales": rest}
     if months and rest:
@@ -61,21 +52,12 @@ def interval(start, end):
 @lru_cache(maxsize=4)
 def number_links(limit):
     """Relaciones exactas en ambas direcciones, sin encadenar operaciones."""
-    sieve = bytearray([1]) * (limit + 1)
-    for i in range(2, isqrt(limit) + 1):
-        if sieve[i]:
-            sieve[i*i::i] = bytes((limit - i*i) // i + 1)
-    links = defaultdict(list)
-    index = 0
-    for n in range(2, limit + 1):
-        if sieve[n]:
-            index += 1
-            links[n].append(("índice primo", index))
-            links[index].append(("primo", n))
-        tri = n * (n + 1) // 2
-        if tri <= limit:
-            links[n].append(("triangular", tri))
-            links[tri].append(("índice triangular", n))
+    labels={"PRIME_INDEX":"índice primo","NTH_PRIME":"primo",
+            "TRIANGULAR_INDEX":"índice triangular","NTH_TRIANGULAR":"triangular"}
+    links=defaultdict(list)
+    for n in range(1,limit+1):
+        links[n]=[(labels[r["operation"]],r["output"]) for r in numeric_relations(n)
+                  if r["output"]<=limit and r["output"]!=n]
     return links
 
 
@@ -332,4 +314,8 @@ def historical_dd(db, candidate_key, snapshot, *, evidence=False, phrases=()):
     data["observed"] = stats
     if p["coverage"] == "CERTIFIED":
         data["certified"] = stats
+    if "evidence" in data:
+        from data.decoder_adapter import payload
+        from engine.decoder import decode_game
+        data["evidence"]["decoded"]=decode_game(player_id=candidate_key,**payload(data,phrases))
     return data
