@@ -60,7 +60,7 @@ def run(db):
                 p=model.predict_proba(x)[:,1]
                 result[label]=dict(brier=float(brier_score_loss(y,p)),log_loss=float(log_loss(y,p)),auc=float(roc_auc_score(y,p)))
             results[family+("_pathways" if pathways else "")+("_pace" if with_pace else "")]=result
-    return dict(status="RETROSPECTIVE_PACE_ABLATION",fresh_holdout=False,official_totals_reconciled=False,position_included=False,counts=list(map(len,groups)),pace_available=sum(np.isfinite(r[3][0]) for r in rows),results=results)
+    return dict(status="RETROSPECTIVE_PACE_ABLATION",fresh_holdout=False,official_totals_reconciled=False,position_included=False,counts=list(map(len,groups)),pace_available=sum(int(np.isfinite(r[3][0])) for r in rows),results=results)
 
 if __name__=="__main__":
     with sqlite3.connect(sys.argv[1]) as db:
