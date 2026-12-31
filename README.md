@@ -1,108 +1,57 @@
-DOUBLE STAT MATCHING ENGINE
+# DOUBLE-STAT-MATCHING-ENGINE
 
-Motor automático especializado exclusivamente en Double Doubles (DD) de la NBA. Su objetivo es recopilar, validar y cruzar estadísticas DD, hitos numéricos, fechas y valores gemátricos para encontrar correspondencias exactas y verificables.
+## Mandato vigente — 31 de diciembre de 2026
 
-1. Estadísticas DD por jugador
+Sistema especializado exclusivamente en proyectar Double Doubles (DD) NBA y detectar correspondencias numéricas asociadas. Dos motores eje, no tres ni cuatro. Esta especificación sustituye cualquier jerarquía anterior. Sports Intelligence es el fundamento predictivo y primera prioridad; Gematria Intelligence es el complemento numérico, con análisis bidireccional. Ninguno invalida al otro. Ambos recorren TODOS los jugadores activos con próximo partido, sin filtros previos por probabilidad o coincidencias. La presentación conjunta no constituye un tercer motor.
 
-El motor recopilará exclusivamente:
+## Motor 1 — Sports Predictive Intelligence
 
-* Double Doubles de carrera.
-* Double Doubles de la temporada actual.
-* Double Doubles como local.
-* Double Doubles como visitante.
-* Double Doubles contra el próximo rival.
-* Fecha del último Double Double.
+Estimar la probabilidad de DD en el próximo partido mediante datos verificables y modelos sofisticados. No garantizar resultados ni maximizar artificialmente porcentajes. DD del proyecto: al menos dos de PTS, REB, AST >=10; distinguir explícitamente del DD oficial de cinco categorías. PTS/REB/AST y demás estadísticas son insumos internos, nunca objetivos o mercados independientes. No cuotas ni odds.
 
-No se mostrarán PTS, REB, AST ni otras categorías como resultados independientes.
+- Historial desde debut, incluyendo juegos sin DD, carrera, temporada, regular/playoffs/combinado, local/visitante, equipo actual, rival, últimos 5/10/20 juegos.
+- Minutos estimados y su incertidumbre, titularidad, rotación, descanso, back-to-back, lesiones y disponibilidad prepartido, compañeros presentes/ausentes.
+- Pace, posesiones, eficiencia por minuto, oportunidades ofensivas y defensivas.
+- Matchup contra rival en las cinco posiciones PG/SG/SF/PF/C y roles híbridos verificables: DD, PTS, REB, AST concedidos, vías PTS+REB, PTS+AST, REB+AST; exposición, tamaño de muestra y ajuste por ritmo. No duplicar DD cuando coincidan varias vías.
+- Baseline, regresión logística, XGBoost, LightGBM, ensemble, calibración sigmoid/isotonic; evaluar CatBoost, Optuna, stacking, modelos bayesianos y Monte Carlo contextual si aportan valor. SHAP para explicación cuando proceda.
+- Backtesting walk-forward, separación cronológica entrenamiento/calibración/selección/evaluación, sin fuga de información. Comparar Brier, log loss, AUC, calibración y rendimiento por subgrupos. No seleccionar con el test. Reservar una muestra prospectiva nueva.
+- Reportar probabilidad condicionada a jugar; incondicional solo con disponibilidad modelada. Separar probabilidad, incertidumbre, calidad de datos y consenso. No inventar porcentajes ni imputar certeza por datos faltantes.
+- Gematría no altera la probabilidad deportiva sin evidencia incremental reproducible fuera de muestra. Cualquier investigación de ese valor es una evaluación dentro de los dos motores existentes, no otro motor.
 
-2. Cálculo automático de hitos
+## Motor 2 — Gematria & Numerical Intelligence
 
-Para cada categoría DD se calculará:
+Detectar conexiones exactas, limpias, multidimensionales, no meras coincidencias aisladas ni relaciones forzadas. Mantener profundidad completa aun cuando la probabilidad deportiva sea baja.
 
-* Total actual.
-* Próximo hito (+1).
-* Hitos anteriores relevantes.
-* Coincidencias exactas con los valores de DOUBLE DOUBLE.
-* Coincidencias entre distintas categorías DD.
+- DD y GP actuales y próximos (+1), carrera, temporada, regular/playoffs/combinado, local/visitante, equipo actual, rival, conferencia, arena; alertar especialmente GP 665 -> 666. Fecha del último DD y récords/hitos verificables.
+- Nombre completo, variantes justificadas, jugador + DOUBLE DOUBLE, equipos, rival, arena, DOUBLE DOUBLE, REVELATION y expresiones temáticas documentadas.
+- Ocho cifrados: Ordinal, Reduction, Reverse Ordinal, Reverse Reduction, Satanic, Reverse Satanic, Latin, Sumerian. DOUBLE DOUBLE O=118, R=46, OR=206, RR=62. Verificar reglas y valores restantes; no inventarlos.
+- Nacimiento, edad exacta, cumpleaños anterior/siguiente, debut y aniversarios, último DD, intervalos calendario, día del año y días restantes. Diferenciar igualdad exacta de concatenación temporal (4m6d -> 46).
+- Primos en ambas direcciones (n-ésimo primo e índice de un primo), triangulares y otras relaciones matemáticas demostrables. Estadísticas auxiliares solo como conexiones contextuales hacia DD.
+- Mostrar operación, valores, fuente, fecha y tipo de relación. Priorizar convergencia de conexiones independientes y limpias, evitar contar reformulaciones como evidencia independiente. Distinguir igualdad directa, próximo hito, fecha, matemática y secundaria.
+- Ejemplo: 117 DD local -> 118 próximo DD = DOUBLE DOUBLE Ordinal 118. Es una correspondencia exacta, no una probabilidad de ocurrencia.
 
-Ejemplo:
+## Convergencia bidireccional y salida diaria
 
-Jugador: 117 DD como local.
-Próximo hito: 118.
-DOUBLE DOUBLE en Ordinal: 118.
-Resultado: coincidencia exacta.
+A: señal deportiva -> buscar correspondencias gemátricas. B: señal gemátrica -> consultar fundamento deportivo. Ambos motores analizan el universo completo, no solo la intersección. Orden principal deportivo; permitir también vista ordenada por convergencia gemátrica. Conservar casos sin alerta, con respaldo limitado o datos insuficientes.
 
-3. Cifrados gemátricos
+Por jugador: identidad, equipo, rival, fecha y localía; probabilidad deportiva y condición de participación, incertidumbre, variables relevantes, cobertura y versión del modelo; hitos DD/GP, conexiones gemátricas con operaciones y fuentes; clasificación descriptiva conjunta (dual fuerte, deportiva fuerte, gemátrica fuerte, señales limitadas o insuficientes). No sumar ambos indicadores como porcentaje ni convertir coincidencias en evidencia causal. Umbrales deportivos deben validarse; no fijar arbitrariamente categorías de confianza. La salida conjunta es una capa de presentación, no otro motor.
 
-Calcular el nombre completo del jugador y la frase DOUBLE DOUBLE en ocho sistemas:
+## Datos y ejecución para Codex
 
-1. Ordinal (O).
-2. Reduction (R).
-3. Reverse Ordinal (OR).
-4. Reverse Reduction (RR).
-5. Satanic.
-6. Reverse Satanic.
-7. Latin.
-8. Sumerian.
+Usar fuentes múltiples (NBA, ESPN, CDN, SportsDataverse/hoopR y referencias oficiales disponibles). Preservar datos originales, IDs independientes, procedencia, fecha de corte, hashes, auditoría y correcciones. Reconciliar jugador y partido antes de unir proveedores; excluir DNP, preseason, play-in, all-star y cup final no computable; no inferir ausencia de juegos por respuesta vacía. No certificar carrera o temporada sin cobertura demostrada. Usar datos conocidos antes del partido; fechas de juego Eastern y nacimiento civil. Recuperar carreras anteriores a 2019 cuando corresponda. Inventario activo completo, incluso identidades pendientes.
 
-Valores conocidos de DOUBLE DOUBLE:
+Trabajar en dev/espn-history-pilot, no modificar main sin autorización. Leer código existente antes de duplicarlo. Entregar bloques funcionales con pruebas, ejecutar workflows, inspeccionar logs y artefactos; distinguir implementado, ejecutado, validado y pendiente. Priorizar integración real y resultados reproducibles sobre añadir módulos aislados. No publicar predicciones de producción sin controles de cobertura y validación. Mantener dependencias versionadas, semillas y cortes temporales documentados. Ejecutar python -m unittest discover -s tests -v y workflows específicos.
 
-* Ordinal: 118.
-* Reduction: 46.
-* Reverse Ordinal: 206.
-* Reverse Reduction: 62.
+### Estado comprobado al 31 de diciembre de 2026
 
-Los otros cuatro sistemas deberán implementarse únicamente después de verificar y documentar sus reglas de conversión. No se inventarán valores.
+- Auditoría masiva: 16 archivos NBA/ESPN, temporadas 2019-20 a 2026-27 hasta 29 diciembre; 401,588 observaciones candidatas entre proveedores, no únicas ni certificadas. Run 52906134388.
+- SQLite staging aislado exitoso, run 52906743561, artefacto bulk-history-stage (retención temporal). Conciliación global pendiente.
+- bulk_model_pilot.py: entrenamiento 142261, validación 26743, evaluación 9828; XGBoost AUC 0.885545, Brier 0.051048, log loss 0.180062. Run 52907099671.
+- calibrated_pilot.py: ensemble sigmoid ganador por Brier de selección; evaluación retrospectiva AUC 0.885982, Brier 0.051024, ECE 0.003330. Run 52907837152.
+- contextual_pilot.py: XGBoost V2 con minutos históricos, descanso y rival; AUC 0.888599, Brier 0.050754, log loss 0.178579. Run 52909107966. No equivale a porcentaje de aciertos; periodo final reutilizado, falta prueba prospectiva.
+- monte_carlo.py: bootstrap empírico ponderado implementado, no validado. positional_matchup.py: perfiles cinco posiciones y vías DD implementados, falta prueba e integración con posiciones históricas prepartido verificables.
+- Siguiente bloque prioritario: probar e integrar posición, pace y minutos; comparar ablations cronológicas, optimizar/calibrar sin reutilizar test para selección; reconciliar historia y preparar inferencia diaria para todos los activos. En paralelo conservar y completar el motor gemátrico. No crear motores adicionales.
 
-4. Motor de fechas y cumpleaños
-
-Para cada jugador calcular:
-
-* Fecha de nacimiento.
-* Edad exacta.
-* Tiempo transcurrido desde el último cumpleaños.
-* Días restantes para el próximo cumpleaños.
-* Día, mes y año de nacimiento por separado.
-* Sumas y combinaciones de componentes de fechas.
-* Edad en la fecha de cada Double Double relevante.
-* Días entre cumpleaños y fechas de Double Double.
-* Fecha de debut.
-* Tiempo transcurrido desde el debut.
-* Aniversario del debut y días hasta el siguiente aniversario.
-
-5. Motor de coincidencias
-
-Cruzar automáticamente:
-
-* Hitos DD y valores de DOUBLE DOUBLE.
-* Hitos DD de carrera, temporada, local, visitante y rival.
-* Nombre completo del jugador y sus ocho cifrados.
-* Cumpleaños, edad y fechas relevantes.
-* Fecha del último DD.
-* Días transcurridos entre fechas.
-* Aniversarios y componentes numéricos.
-* Coincidencias matemáticas verificables, como números primos y triangulares.
-
-6. Clasificación de resultados
-
-* A — Directa: igualdad exacta entre un hito DD y un valor gemátrico.
-* B — Próximo hito: el siguiente DD (+1) coincide exactamente.
-* C — Fecha: coincidencia exacta relacionada con cumpleaños o fechas.
-* D — Matemática: relación matemática verificable.
-* E — Secundaria: coincidencia complementaria, claramente identificada.
-
-Las coincidencias directas tendrán prioridad. No se forzarán conexiones ni se presentarán relaciones débiles como si fueran exactas.
-
-7. Validación y fuentes
-
-Cada dato deberá incluir fuente, fecha de consulta y jugador correspondiente. El sistema deberá validar los registros, detectar datos faltantes y evitar duplicados.
-
-No se inventarán estadísticas, fechas ni valores gemátricos. Las coincidencias deberán mostrar sus operaciones y explicar exactamente qué datos las producen.
-
-8. Objetivo
-
-Construir un motor automático, reproducible y ampliable que encuentre conexiones limpias entre los Double Doubles de cada jugador, los hitos siguientes, los ocho sistemas gemátricos y sus fechas personales.
-
+## Historial de infraestructura (referencia histórica, no estado actual)
 
 ### Piloto de base histórica persistente (rama de desarrollo)
 
@@ -129,16 +78,3 @@ Primer piloto de perfiles (run 52852445246): 528 fichas con nacimiento de 537 ca
 
 `engine/dates.py` incluye las seis descomposiciones numéricas solicitadas, intervalos calendario exactos, días/semanas y aniversarios (29 de febrero se observa el 28 en años no bisiestos; si la referencia es el aniversario, el intervalo es cero). `data/profile_dates.py` produce contexto para la fecha actual con DOB observado en ESPN y debut oficial solo cuando se identifica el encuentro correspondiente en la base. No utiliza una instantánea de roster posterior al corte ni trata un perfil como identidad NBA reconciliada. El reporte no genera predicciones.
 
-## Ampliación del alcance: predicción deportiva independiente de DD
-
-Premisa aprobada el 30 de diciembre de 2026: la gematría genera alertas de hitos y convergencias; el modelo deportivo estima independientemente la probabilidad de alcanzar el DD en el próximo partido. El respaldo deportivo contextualiza la alerta, sin atribuir capacidad predictiva a la gematría sin evidencia.
-
-- Cobertura: todos los jugadores activos con próximo encuentro; conservar también los casos sin alerta gemátrica y los casos con datos insuficientes.
-- Reutilizar la infraestructura histórica, identidades, calendarios y registros reconciliados. PTS, REB, AST, minutos y otras variables deportivas son insumos internos, no mercados ni objetivos independientes. Documentar la definición DD del proyecto y distinguirla del DD oficial de cinco categorías.
-- Variables candidatas: tasas históricas y recientes, localía, rival, minutos, titularidad, descanso, ritmo, rotaciones y disponibilidad conocida antes del partido. No utilizar cuotas ni odds.
-- Desarrollar en paralelo un baseline de frecuencias ajustadas, regresión logística y modelos candidatos de árboles/boosting y simulación; seleccionar por rendimiento fuera de muestra, no por complejidad.
-- Validar cronológicamente sin fuga de información; conservar predicciones prepartido, versiones de datos/modelo y resultados posteriores. Medir Brier score, log loss, calibración y discriminación; comparar con baselines. Diferenciar probabilidad condicionada a jugar de probabilidad incondicional cuando existan datos de disponibilidad.
-- No incorporar gematría, numerología ni puntuaciones de convergencia como variables del porcentaje deportivo. Reportar alerta, evidencia y probabilidad por separado; estudiar el valor incremental de las alertas mediante comparaciones fuera de muestra entre probabilidades deportivas similares, controlando multiplicidad.
-- No publicar porcentajes inventados ni certificar cobertura incompleta. La alta capacidad predictiva es un objetivo sujeto a validación, no una garantía.
-
-Estado: alcance aprobado; implementación, entrenamiento y validación pendientes. Mantener intacta la rama main durante el desarrollo piloto.
