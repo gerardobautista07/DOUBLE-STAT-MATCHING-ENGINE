@@ -209,7 +209,7 @@ def candidate(x, z, y, masks, columns, base):
     return np.where(complete[dev], p, base), [int((~complete[m]).sum()) for m in masks]
 
 
-def run(db):
+def reference_cohort(db):
     exclusions = Counter()
     keys, features, extras, labels = zip(*examples(cohort(db), exclusions))
     x, z, y = map(np.asarray, (features, extras, labels))
@@ -226,13 +226,8 @@ def run(db):
     actual = metrics(y[dev], base)
     if any(abs(expected[k] - actual[k]) > 1e-7 for k in MEASURES):
         raise ValueError("Frozen model replay mismatch")
-    predictions = {"base": base}
-    missing = {}
-    for arm, columns in ARMS.items():
-        predictions[arm], missing[arm] = candidate(x, z, y, masks, columns, base)
     selected = [k for k, keep in zip(keys, dev) if keep]
-    return dict(
-        protocol="d06a151",
+    metadata = dict(
         exclusive_ends=CUTS,
         sizes=sizes,
         key_sha256=hashlib.sha256(json.dumps(selected).encode()).hexdigest(),
@@ -240,6 +235,20 @@ def run(db):
         players=len({k[1] for k in selected}),
         events=len({k[2] for k in selected}),
         development_exclusions=exclusions,
+    )
+    return metadata, keys, x, z, y, days, masks, base
+
+
+def run(db):
+    metadata, keys, x, z, y, days, masks, base = reference_cohort(db)
+    dev = masks[-1]
+    predictions = {"base": base}
+    missing = {}
+    for arm, columns in ARMS.items():
+        predictions[arm], missing[arm] = candidate(x, z, y, masks, columns, base)
+    return dict(
+        protocol="d06a151",
+        **metadata,
         missing=missing,
         additional_abstentions={
             arm: int((~np.isfinite(p)).sum()) for arm, p in predictions.items()
