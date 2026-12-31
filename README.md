@@ -159,3 +159,26 @@ El primer partido del historial se toma como debut. Un historial incompleto sesg
   histórica y controlar el número de comparaciones. No se ha validado esa ventaja.
 
 Ejecuta `python -m pytest tests -q` con pytest instalado para comprobar el motor.
+
+## Clasificación automática con ESPN
+
+Ejecuta `python -m engine.daily` con Python 3.12 o abre Actions → Jornada NBA.
+El flujo se programa a las 15:17 y 22:17 UTC y admite ejecución manual.
+Cada ejecución deja jornada.md en el resumen y ambos informes en el artefacto
+jornada. El JSON incluye escenarios, exclusiones y errores. Si falla una consulta
+se marca la ejecución incompleta. La hora de captura corresponde al inicio.
+
+Usa el calendario y las plantillas actuales de ESPN, con el registro individual
+de la temporada en curso. Excluye Out, pretemporada y resultados desde
+medianoche de Nueva York. Un DD requiere al menos dos categorías con diez
+o más entre puntos, rebotes, asistencias, robos y tapones. Incluye triples dobles.
+El modo diario no extrapola carrera ni debut. Las sedes, recuentos y últimos
+eventos solo cubren esa temporada. Las lesiones pueden cambiar.
+
+Se elige el máximo por jugador entre los posibles DD +1. La coincidencia
+con DOUBLE DOUBLE vale 4 puntos, otra gematría vale 2 en su lugar.
+Se suma 1 por igualdad directa, 1 por fecha y 1 por próximo partido
+coincidente. Máximo 7. Los empates se ordenan por frecuencia reciente,
+partidos y nombre. Cero indica ausencia de coincidencia admisible.
+Es una regla exploratoria sin calibrar. El informe separa partidos pendientes
+de los iniciados al consultar ESPN. Ningún resultado en curso alimenta el cálculo.

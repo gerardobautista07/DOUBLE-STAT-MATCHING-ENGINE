@@ -1,5 +1,4 @@
 from datetime import date
-import pytest
 
 from engine.scenarios import analyze, calendar_values, interval, number_links, slate
 from examples.demo import player
@@ -37,6 +36,7 @@ def test_playoffs():
 
 
 def test_invalid_history():
+    import pytest
     p = player()
     p["game_history"].append(p["game_history"][0])
     with pytest.raises(ValueError):

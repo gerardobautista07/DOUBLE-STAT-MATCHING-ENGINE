@@ -154,9 +154,11 @@ def summarize(p, day):
 
 def analyze(p, day):
     stats, history = summarize(p, day)
+    if p.get("season_only"):
+        stats = {k:v for k,v in stats.items() if not k.endswith("/ carrera")}
     words = catalog(p, day)
     dates = {"jornada": calendar_values(day)}
-    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", history[0]["game_date"])]:
+    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", None if p.get("season_only") else history[0]["game_date"])]:
         if raw:
             start = date.fromisoformat(raw)
             if start > day:
