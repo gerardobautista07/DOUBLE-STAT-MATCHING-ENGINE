@@ -1,5 +1,15 @@
 # Jornada DD integrada
 
+[H.0 y H.1 · Registro, resultados de Reid y López y fuentes](reports/H1.md)
+
+Tras preparar SQLite, la jornada operativa guarda los originales, las revisiones y los resultados en tablas separadas. El flujo de GitHub añade lotes en `reports/ledger`. Se evalúa el primer pronóstico. La hora Eastern impide congelar pronósticos una vez iniciado el partido.
+
+```bash
+python -m engine.universal --model models/2026-12-30 --ledger reports/ledger --freeze
+```
+
+Para reproducir las consultas de H.1 con la captura del 30 de diciembre de 2026 y los CSV del archivo NBA, ejecutar `python -m data.h1`. Se requiere acceso a NBA.com cuando faltan actas en la caché. Los resultados quedan en [JSON](reports/H1.json) y [CSV por partido](reports/H1-games.csv).
+
 [Resultados E–G y operación](reports/EG.md) · [Índice de 528 fichas](reports/jornada-2026-12-30.csv) · [Controles](reports/controls.json)
 
 Instalar `pip install -r requirements-sports.txt pytest`. La ejecución programada de Jornada NBA incorpora el informe en `informes/universal`. El modo manual `verify_only` valida los componentes sin descargar archivos de proveedores.
