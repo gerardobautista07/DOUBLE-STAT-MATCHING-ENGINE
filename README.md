@@ -102,3 +102,60 @@ No se inventarán estadísticas, fechas ni valores gemátricos. Las coincidencia
 8. Objetivo
 
 Construir un motor automático, reproducible y ampliable que encuentre conexiones limpias entre los Double Doubles de cada jugador, los hitos siguientes, los ocho sistemas gemátricos y sus fechas personales.
+
+## Escenarios diarios de DD
+
+Desde la raíz del repositorio, prueba la jornada **simulada** sin red con Python 3.12.
+
+```sh
+python examples/demo.py > /tmp/jornada.json
+python -m engine.scenarios /tmp/jornada.json > informe.json
+```
+
+Para consultar NBA Stats instala las dependencias con `python -m pip install -r requirements.txt`.
+Prepara un JSON con la fecha y los participantes confirmados. La siguiente entrada
+es ilustrativa y no acredita que el partido esté programado.
+
+```json
+{
+  "date": "2026-12-29",
+  "players": [
+    {"player_id": 1628386, "team": "CLE", "opponent": "MIL",
+     "location": "HOME", "arena": "Rocket Arena",
+     "season_type": "Regular Season", "phrases": ["Mars"]}
+  ]
+}
+```
+
+Usa el mismo comando con la ruta de ese JSON. Cada jugador sin `game_history`
+activa la consulta de carrera hasta ayer respecto a la fecha elegida. La consulta
+requiere disponibilidad de NBA Stats. No se infieren alineaciones, lesiones ni minutos.
+Para trabajar sin red, incluye la biografía y todos los partidos con y sin DD
+en el formato de examples/demo.py. El archivo dd_records.json por sí solo es insuficiente.
+El primer partido del historial se toma como debut. Un historial incompleto sesga los totales.
+
+- Usa HOME o AWAY y Regular Season o Playoffs. El campo opcional season
+  permite indicar una temporada como 2025-26 cuando no aplica el corte de octubre.
+  El ámbito total incluye ambas competiciones. La conferencia usa la asignación
+  actual salvo que cada partido indique opponent_conference como East o West.
+- Puedes aportar full_name, surname, arena, phrases y last_meeting (AAAA-MM-DD).
+  El último duelo jugado solo incluye partidos en que participó el jugador.
+  Fija las frases antes del análisis para limitar coincidencias casuales.
+- La lista se ordena por recent_rate, la fracción de DD en las últimas 20
+  apariciones o menos si hay menos historial. sample indica el denominador.
+  Esta referencia descriptiva no está calibrada como probabilidad futura.
+- stats conserva los conteos, fechas y próximos hitos aplicables. alerts señala
+  el paso de 665 a 666 partidos. scenarios agrupa por posible DD +1.
+  highlights destaca DOUBLE DOUBLE o una unión de fecha y gematría.
+  context muestra coincidencias adicionales, incluso para partidos e índices primos.
+  Los grupos solapados no son observaciones independientes.
+- Se admiten igualdad y un paso primo o triangular en ambos sentidos.
+  Se omiten valores menores de 10 en las coincidencias para limitar ruido.
+  dates conserva los valores originales. La barra vertical concatena meses
+  o semanas y días restantes sin ceros iniciales. El 29 de febrero se
+  conmemora el 28 en años no bisiestos. Los cifrados solo cuentan letras A-Z.
+- La numerología es exploratoria. Para medir valor predictivo hay que fijar
+  reglas antes de evaluar jornadas posteriores, comparar aciertos con la tasa
+  histórica y controlar el número de comparaciones. No se ha validado esa ventaja.
+
+Ejecuta `python -m pytest tests -q` con pytest instalado para comprobar el motor.
