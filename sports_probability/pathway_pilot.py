@@ -15,7 +15,7 @@ from sports_probability.dd_pathways import joint_pathways
 
 FIELDS=("pts10","reb10","ast10","pts_reb","pts_ast","reb_ast","all_three","dd")
 
-def examples(db):
+def examples(db, *, keyed=False):
     rows=sorted(normalized(db),key=lambda r:(r["date"],r["player_id"],r["game_id"]))
     context={(r["player_id"],r["game_id"]):r for r in build_context(rows)}
     histories=defaultdict(lambda:deque(maxlen=20))
@@ -39,7 +39,8 @@ def examples(db):
             f=[np.nan if v is None else v for v in f]
             p=joint_pathways([tuple(x[:3]) for x in h])
             y=int(sum(r[key]>=10 for key in ("pts","reb","ast"))>=2)
-            yield day,f,[p[key] for key in FIELDS],y
+            example=(day,f,[p[key] for key in FIELDS],y)
+            yield (*example,r['game_id'],pid) if keyed else example
         for r in batch:
             v=[r[key] for key in ("pts","reb","ast")]
             y=int(sum(x>=10 for x in v)>=2)
