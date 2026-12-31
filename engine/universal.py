@@ -1,0 +1,144 @@
+"""Streaming roster report with a compact, separately sortable index."""
+
+import argparse
+import csv
+import gzip
+import json
+from collections import Counter
+from pathlib import Path
+
+from data.history_store import connect_history
+from data.decoder_adapter import build_projections
+from data.prospective import register, followup
+from engine.integrated import daily
+
+
+def detail(row):
+    p = row["player"]
+    game = p.get("next_game") or {}
+    player = p.get("nba_player_id")
+    event = game.get("game_id")
+    row["sources"] = dict(
+        history="effective_player_games",
+        sports="sports_dd",
+        nba=f"https://www.nba.com/player/{player}" if player else None,
+        espn=f"https://www.espn.com/nba/game/_/gameId/{event}" if event else None,
+        archive="https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores",
+        hoopR="https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores",
+    )
+    row["scenarios"] = build_projections(p) if game else []
+    s = row["sports"]
+    career = (p.get("observed") or {}).get("total / carrera") or {}
+    return dict(
+        id=p["player_id"],
+        jugador=p["full_name"],
+        equipo=p.get("team"),
+        rival=p.get("opponent"),
+        fecha=game.get("game_date"),
+        recinto=game.get("arena"),
+        disponibilidad=row["availability"],
+        cobertura=p["coverage"],
+        corte=p["cutoff"],
+        GP=career.get("games"),
+        DD=career.get("dd"),
+        GP_si_juega=career.get("next_game"),
+        DD_si_logra=career.get("next_dd"),
+        probabilidad_si_juega=s["probability"],
+        modelo=s.get("model_version"),
+        estado=s["status"],
+        grado=row["grade"],
+        avisos=" | ".join(row["warnings"]),
+    )
+
+
+def export(db, snapshot, folder, model=None, freeze=False):
+    folder = Path(folder)
+    folder.mkdir(exist_ok=True, parents=True)
+    index = []
+    new = 0
+    with db, gzip.open(
+        folder / "jugadores.jsonl.gz", "wt", encoding="utf8", compresslevel=3
+    ) as f:
+        for row in daily(db, snapshot, model):
+            index.append(detail(row))
+            if freeze:
+                new += int(register(db, row))
+            print(
+                json.dumps(
+                    row, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+                ),
+                file=f,
+            )
+    index.sort(
+        key=lambda r: (
+            r["fecha"] or "9999",
+            -(
+                r["probabilidad_si_juega"]
+                if r["probabilidad_si_juega"] is not None
+                else -1
+            ),
+            r["jugador"],
+        )
+    )
+    with (folder / "jornada.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=index[0])
+        writer.writeheader()
+        writer.writerows(index)
+    summary = dict(
+        snapshot=snapshot,
+        cutoff=index[0]["corte"],
+        roster=len(index),
+        evaluated=sum(r["probabilidad_si_juega"] is not None for r in index),
+        coverage=Counter(r["cobertura"] for r in index),
+        sports=Counter(r["estado"] for r in index),
+        dates=Counter(r["fecha"] for r in index),
+        new_frozen=new,
+        prospective=followup(db),
+    )
+    (folder / "resumen.json").write_text(json.dumps(summary, indent=2))
+    with (folder / "jornada.md").open("w") as f:
+        print(f"# Próximo partido por jugador · captura {snapshot}", file=f)
+        print(
+            f"\nCorte Eastern {summary['cutoff']}. {len(index)} fichas, {summary['evaluated']} estimaciones retrospectivas.",
+            file=f,
+        )
+        print(
+            "\nLa probabilidad supone participación. La disponibilidad desconocida no confirma que juegue. El grado numérico es descriptivo. DD histórico usa cinco categorías y el modelo usa PTS, REB y AST. Un guion indica dato pendiente.\n",
+            file=f,
+        )
+        print(
+            "|Fecha|Jugador|Equipo|Rival|Cobertura|DD si juega|Grado|Disponibilidad|\n|---|---|---|---|---|---:|---|---|",
+            file=f,
+        )
+        for r in index:
+            prob = r["probabilidad_si_juega"]
+            cells = [
+                r[k] for k in ("fecha", "jugador", "equipo", "rival", "cobertura")
+            ] + [
+                f"{prob:.1%}" if prob is not None else None,
+                r["grado"],
+                r["disponibilidad"],
+            ]
+            print("|" + "|".join(str(c or "—") for c in cells) + "|", file=f)
+    return summary
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default=".career/history.sqlite")
+    parser.add_argument("--snapshot")
+    parser.add_argument("--out", default="informes/universal")
+    parser.add_argument("--model")
+    parser.add_argument("--freeze", action="store_true")
+    args = parser.parse_args()
+    model = None
+    if args.model:
+        from sports_probability.release import Release
+
+        model = Release(args.model)
+    with connect_history(args.db) as db:
+        snapshot = (
+            args.snapshot
+            or db.execute("SELECT max(snapshot) FROM dd_snapshot").fetchone()[0]
+        )
+        print(export(db, snapshot, args.out, model, args.freeze))
