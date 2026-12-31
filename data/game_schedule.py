@@ -23,7 +23,7 @@ def scheduled_contexts(payload):
             for side, other in (("home", "away"), ("away", "home")):
                 team, rival = sides[side], sides[other]
                 team_id = str(team["id"])
-                row = {"game_id": str(game["id"]), "game_date": day,
+                row = {"scheduled_at":game["date"], "game_id": str(game["id"]), "game_date": day,
                        "season_end": int(season["year"]), "season_type": competition_type,
                        "location": side.upper(), "team_id": team_id,
                        "opponent_id": str(rival["id"]),

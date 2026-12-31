@@ -85,3 +85,47 @@ class Validation(unittest.TestCase):
             with open("reports/frozen-2026-12-31.jsonl") as f:
                 restore(db, f)
         self.assertEqual(followup(db)["registered"], 180)
+
+    @patch("data.prospective.datetime")
+    def test_same_day_revisions_and_permanent_result(self, clock):
+        import sqlite3
+
+        db = connect_history(":memory:")
+        self.addCleanup(db.close)
+        prepare(db)
+        clock.now.return_value = datetime(2026, 12, 30, 17, tzinfo=EAST)
+        game = dict(game_id="g", game_date="2026-12-30", team_id="2", opponent_id="3")
+        row = dict(
+            player=dict(
+                player_id="p", espn_player_id="1", cutoff="2026-12-29", next_game=game
+            ),
+            sports={"probability": 0.5},
+            grade=None,
+            availability="UNKNOWN",
+        )
+        self.assertFalse(register(db, row))
+        game["scheduled_at"] = "2026-12-31T00:00:00Z"
+        self.assertTrue(register(db, row))
+        row["sports"]["probability"] = 0.7
+        self.assertFalse(register(db, row))
+        clock.now.return_value = datetime(2026, 12, 30, 19, tzinfo=EAST)
+        row["sports"]["probability"] = 0.8
+        self.assertFalse(register(db, row))
+        self.assertEqual(followup(db)["revisions"], 1)
+        clock.now.return_value = datetime(2026, 12, 31, tzinfo=EAST)
+        db.execute(
+            "INSERT INTO player_games VALUES('1','g',2027,'REGULAR','2026-12-30','2026-12-30T19:00:00-05:00','2','3','HOME',1,'ESPN_BOXSCORE')"
+        )
+        db.execute("INSERT INTO sports_game_stats VALUES('1','g',10,2,1,60,0)")
+        self.assertEqual(followup(db)["scored"], 1)
+        db.execute("UPDATE sports_game_stats SET reb=10")
+        followup(db)
+        self.assertEqual(
+            tuple(
+                db.execute("SELECT historical_dd,sports_dd FROM dd_results").fetchone()
+            ),
+            (1, 0),
+        )
+        for table in ("frozen_dd", "dd_revisions", "dd_results"):
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute(f"DELETE FROM {table}")
