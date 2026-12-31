@@ -3,7 +3,7 @@ from datetime import date
 from engine.symbolic_catalog import build_catalog
 from engine.milestone_radar import scan_milestones
 from engine.temporal_matching import temporal_matches
-from engine.convergence import group_convergences, expression_chains
+from engine.convergence import group_convergences, expression_chains, numerical_bridges
 
 
 def decode_game(*, player_id, game_date, context, projections,
@@ -39,4 +39,5 @@ def decode_game(*, player_id, game_date, context, projections,
             "milestone_evidence": milestones, "temporal_evidence": temporal,
             "shared_value_convergences": group_convergences(milestones, temporal),
             "expression_chains": expression_chains(milestones, temporal),
+            "numerical_bridges": numerical_bridges(milestones, temporal),
             "interpretation": "NUMEROLOGICAL_EVIDENCE_NOT_PROBABILITY"}
