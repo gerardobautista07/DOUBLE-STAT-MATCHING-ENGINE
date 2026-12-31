@@ -125,14 +125,19 @@ def historical_input(db, candidate_key, snapshot):
     pid = p["espn_player_id"]
     games = []
     for g in db.execute(
-        """SELECT * FROM effective_player_games WHERE espn_player_id=?
-                          AND game_date<=? ORDER BY game_date,event_id""",
+        """SELECT g.*,v.name arena FROM effective_player_games g
+            LEFT JOIN official_review a USING(espn_player_id,event_id)
+            LEFT JOIN arena_fixture f ON f.day=g.game_date
+                AND f.home=CASE WHEN g.location='HOME' THEN g.team_id ELSE g.opponent_id END
+                AND f.away=CASE WHEN g.location='HOME' THEN g.opponent_id ELSE g.team_id END
+            LEFT JOIN game_arena v ON v.gid=COALESCE(a.gid,f.gid) AND v.day=g.game_date
+            WHERE g.espn_player_id=? AND g.game_date<=? ORDER BY g.game_date,g.event_id""",
         (pid, row["cutoff"]),
     ):
         y = g["season_end"]
         games.append(
             dict(
-                game_id=g["event_id"],
+                game_id=g["event_id"],arena=g["arena"],
                 game_date=g["game_date"],
                 season=f"{y-1}-{y%100:02}",
                 season_type=(

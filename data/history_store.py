@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS game_dd_reconciliation (
     FOREIGN KEY (espn_player_id,event_id) REFERENCES player_games (espn_player_id,event_id),
     CHECK (original_dd != corrected_dd)
 );
+CREATE TABLE IF NOT EXISTS arena_fixture(
+    day TEXT, home TEXT, away TEXT, gid TEXT, PRIMARY KEY(day,home,away));
+CREATE TABLE IF NOT EXISTS game_arena(
+    gid TEXT PRIMARY KEY, day TEXT NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS official_review (
     espn_player_id TEXT NOT NULL, nba_id INTEGER NOT NULL, gid TEXT NOT NULL,
     game_date TEXT NOT NULL, season_end INTEGER NOT NULL, season_type TEXT NOT NULL,
