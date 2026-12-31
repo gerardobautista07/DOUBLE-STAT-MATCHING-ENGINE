@@ -1,0 +1,35 @@
+name: Sports NBA Reference Pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_sports_nba_reference.py' -v
+      - name: Probe official NBA reference
+        run: |
+          python - <<'PY'
+          from datetime import date
+          from sports_probability.nba_reference import fetch_career, season_gp
+          import json
+          from pathlib import Path
+          payload = fetch_career(203999)
+          report = [season_gp(payload,nba_player_id=203999,season_end=2025,season_type=kind,cutoff=date(2025,8,1)) for kind in ("REGULAR","PLAYOFFS")]
+          assert all(r is not None and r["expected_games"]>0 for r in report)
+          Path("output").mkdir(exist_ok=True)
+          Path("output/nba-reference-probe.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nba-reference-probe
+          path: output/
+          retention-days: 14

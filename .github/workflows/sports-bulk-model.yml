@@ -1,0 +1,29 @@
+name: Sports Advanced Model Pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bulk-history-stage
+          run-id: 52906743561
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: pip install numpy scikit-learn xgboost lightgbm
+      - run: |
+          mkdir -p output
+          python -m sports_probability.bulk_model_pilot input/bulk-history.sqlite output/benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: advanced-model-benchmark
+          path: output/

@@ -1,0 +1,30 @@
+name: Sports Calibrated Ensemble Pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bulk-history-stage
+          run-id: 52906743561
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: pip install numpy==2.4.6 scikit-learn==1.9.1 xgboost==3.2.0 lightgbm==4.7.0
+      - run: |
+          mkdir -p output
+          python -m sports_probability.calibrated_pilot input/bulk-history.sqlite output/calibration.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calibrated-ensemble-benchmark
+          path: output/
+          retention-days: 14
