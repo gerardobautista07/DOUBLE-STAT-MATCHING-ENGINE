@@ -20,7 +20,8 @@ def decode_game(*, player_id, game_date, context, projections,
     for projection in projections:
         if projection.get("coverage_status") != "COUNT_RECONCILED":
             pending.append({"scope": projection.get("scope"),
-                            "status": projection.get("coverage_status")})
+                            "status": projection.get("coverage_status"),
+                            "reason": projection.get("reason")})
             continue
         if not projection["applies"]:
             continue
