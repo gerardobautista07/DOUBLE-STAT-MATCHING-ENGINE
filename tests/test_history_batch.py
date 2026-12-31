@@ -69,3 +69,19 @@ class DailyBatchTests(unittest.TestCase):
     def test_play_in_excluded(self):
         self.event["competitions"][0]["notes"]=[{"headline":"Play-In"}]
         self.assertIsNone(event_context(self.event))
+
+    def test_two_definitions_one_box(self):
+        from sports_probability.boxscore_stats import persist_stats
+        from data.sports_inputs import prepare
+        group=self.summary["boxscore"]["players"][0]["statistics"][0]
+        group["labels"] += ["STL","BLK"]
+        group["athletes"][0]["stats"]=["10","2","1","10","0"]
+        stats=[]
+        rows,report=collect_day("2026-12-29",self.fetch,self.active,stats)
+        self.assertEqual(report["sports_errors"],[])
+        self.assertEqual(len(stats),2)
+        persist_observations(self.db,rows,"2026-12-29")
+        persist_stats(self.db,stats,observations=rows)
+        prepare(self.db)
+        self.assertEqual(tuple(self.db.execute("""SELECT g.dd,s.dd FROM effective_player_games g
+            JOIN sports_dd s USING(espn_player_id,event_id) WHERE g.espn_player_id='a'""").fetchone()),(1,0))

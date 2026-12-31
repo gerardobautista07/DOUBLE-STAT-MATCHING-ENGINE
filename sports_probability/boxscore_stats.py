@@ -54,8 +54,10 @@ def extract_stats(payload, expected, active_ids):
     return result
 
 
-def persist_stats(db, rows):
+def persist_stats(db, rows, *, observations=()):
     """Only attach to existing matching observations; conflicts roll back."""
+    # A verified five-category DD may be negative under the three-category rule.
+    historical = {(r["espn_player_id"],r["event_id"]):r["dd"] for r in observations}
     with db:
         db.execute(SCHEMA)
         for row in rows:
@@ -63,7 +65,9 @@ def persist_stats(db, rows):
             original = db.execute(
                 "SELECT dd FROM player_games WHERE espn_player_id=? AND event_id=?",
                 (aid,event)).fetchone()
-            if original is None or original[0] != int(sum(x>=10 for x in (pts,reb,ast))>=2):
+            sports = int(sum(x>=10 for x in (pts,reb,ast))>=2)
+            expected = historical.get((aid,event),sports)
+            if original is None or original[0] != expected or sports > expected:
                 raise ValueError("Missing or conflicting original DD observation")
             previous = db.execute(
                 "SELECT * FROM sports_game_stats WHERE espn_player_id=? AND event_id=?",

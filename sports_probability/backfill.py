@@ -64,7 +64,7 @@ def backfill(db, fetch, *, cutoff, limit=20):
                     stats = extract_stats(payload,context,{aid})
                     if len(stats)!=1:
                         raise ValueError("Missing sports row")
-                    persist_stats(db,stats)
+                    persist_stats(db,stats,observations=rows)
                     report["stored"] += 1
                 except Exception as error:
                     report["errors"].append({"player":aid,"error":str(error)})

@@ -209,6 +209,7 @@ def hydrate_index(db, aid, year, cutoff, fetch, limit):
     comparison = compare_observed(db,aid,year,cutoff,candidates)
     pending = set(comparison["missing_from_observations"])
     inserted, errors, attempted = 0, [], 0
+    sports_errors = []
     for candidate in candidates:
         event = candidate["event_id"]
         if event not in pending or attempted>=limit:
@@ -227,6 +228,11 @@ def hydrate_index(db, aid, year, cutoff, fetch, limit):
             if mismatch:
                 raise ValueError("Discordancia game log/Box Score: " + ",".join(mismatch))
             persist_observations(db,[row],cutoff)
+            try:
+                from sports_probability.boxscore_stats import extract_stats, persist_stats
+                persist_stats(db, extract_stats(summary, context, {aid}), observations=rows)
+            except Exception as error:
+                sports_errors.append({'event_id': event, 'error': str(error)})
             inserted += 1
             status, error_text = "MATCHED", None
         except Exception as error:
@@ -243,7 +249,7 @@ def hydrate_index(db, aid, year, cutoff, fetch, limit):
     if prior and candidates:
         store_index(db,aid,year,cutoff,candidates,json.loads(prior["audit_json"]).get("skipped",{}))
     return {"espn_player_id":aid,"season_end":year,"attempted":attempted,
-            "inserted":inserted,"errors":errors,**after}
+            "inserted":inserted,"errors":errors,"sports_errors":sports_errors,**after}
 
 
 
@@ -302,6 +308,17 @@ def hydrate_pending_events(db, year, cutoff, fetch, limit, since=None, before_se
                     report["conflicts"].append({"espn_player_id":aid,"fields":[str(exc)],"source":"COVERAGE"})
                     continue
                 report["inserted"]+=1
+            report["sports_errors"] = []
+            report["sports_rows"] = 0
+            conflicted = {item["espn_player_id"] for item in report["conflicts"]}
+            eligible = set(box) - conflicted
+            try:
+                from sports_probability.boxscore_stats import extract_stats, persist_stats
+                sports = extract_stats(summary, context, eligible)
+                persist_stats(db, sports, observations=rows)
+                report["sports_rows"] = len(sports)
+            except Exception as error:
+                report["sports_errors"].append(str(error))
             report["status"]="REVIEW" if report["conflicts"] else "OBSERVED"
             report["active_participants"]=len(rows)
         except Exception as error:
