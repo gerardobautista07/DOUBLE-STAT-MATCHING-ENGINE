@@ -10,4 +10,4 @@ unittest y pytest al cerrar bloques. Los pilotos son retrospectivos.
 El corte A–D se documenta en reports/AD.md. Usar requirements-sports.txt para
 incluir los tests ML. Preservar el orden entrenamiento, calibración, selección
 y evaluación. Las ejecuciones históricas no son validación prospectiva.
-Antes de E–G esperar la indicación del usuario.
+E–G en reports/EG.md. Preservar el primer registro prospectivo y separar DNP de negativos.

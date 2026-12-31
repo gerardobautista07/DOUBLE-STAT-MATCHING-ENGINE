@@ -1,3 +1,9 @@
+# Jornada DD integrada
+
+[Resultados E–G y operación](reports/EG.md) · [Índice de 528 fichas](reports/jornada-2026-12-30.csv) · [Controles](reports/controls.json)
+
+Instalar `pip install -r requirements-sports.txt pytest`. La ejecución programada de Jornada NBA incorpora el informe en `informes/universal`. El modo manual `verify_only` valida los componentes sin descargar archivos de proveedores.
+
 # Consolidación A–D
 
 [Comparativa, pruebas y límites](reports/AD.md) · [Cobertura](reports/cobertura_AD.json) · [Casos individuales](reports/fase2.md)

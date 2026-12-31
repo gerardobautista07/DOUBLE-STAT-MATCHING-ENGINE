@@ -1,0 +1,34 @@
+{
+  "snapshot": "2026-12-30",
+  "cutoff": "2026-12-29",
+  "roster": 528,
+  "evaluated": 431,
+  "coverage": {
+    "COUNT_RECONCILED": 434,
+    "CERTIFIED": 65,
+    "DISCREPANCY": 8,
+    "PENDING": 11,
+    "PARTIAL": 10
+  },
+  "sports": {
+    "RETROSPECTIVE_MODEL": 431,
+    "UNVERIFIED_HISTORY": 29,
+    "INSUFFICIENT_HISTORY": 53,
+    "INCOMPLETE_INPUTS": 15
+  },
+  "dates": {
+    "2026-12-30": 33,
+    "2026-12-31": 315,
+    "2027-01-01": 126,
+    "2027-01-02": 35,
+    "2027-01-03": 19
+  },
+  "new_frozen": 180,
+  "prospective": {
+    "registered": 180,
+    "scored": 0,
+    "unresolved": 180,
+    "metrics": null,
+    "by_grade": {}
+  }
+}
