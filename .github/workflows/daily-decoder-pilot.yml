@@ -1,0 +1,50 @@
+name: Daily DD Decoder Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - '.github/workflows/daily-decoder-pilot.yml'
+      - 'data/daily_decoder.py'
+      - 'data/decoder_adapter.py'
+      - 'data/game_schedule.py'
+      - 'engine/decoder.py'
+      - 'engine/daily_scan.py'
+  workflow_dispatch:
+    inputs:
+      checkpoint_run:
+        description: History checkpoint run ID
+        default: '52868053546'
+      reference:
+        description: Eastern calendar date matching historical cutoff
+        default: '2026-12-30'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: dd-history-profiles
+          path: ${{ runner.temp }}/history
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.checkpoint_run || '52868053546' }}
+      - name: Run complete inventory scan
+        env:
+          REFERENCE: ${{ inputs.reference || '2026-12-30' }}
+        run: python -u -m data.daily_decoder --db "$RUNNER_TEMP/history/history.sqlite" --reference "$REFERENCE" --report "$RUNNER_TEMP/decoder/daily-report.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: dd-daily-decoder-report
+          path: ${{ runner.temp }}/decoder/
+          if-no-files-found: warn
+          retention-days: 14
