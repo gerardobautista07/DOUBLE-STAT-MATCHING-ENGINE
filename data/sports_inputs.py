@@ -92,4 +92,6 @@ def attach(db, folder):
 
 if __name__ == "__main__":
     with connect_history(".career/history.sqlite") as db:
+        # The current hoopR season refreshes under live/, not the archive cache.
+        print(attach(db, ".career/live"))
         print(attach(db, ".career/box"))

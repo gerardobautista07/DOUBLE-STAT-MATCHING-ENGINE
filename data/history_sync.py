@@ -38,7 +38,7 @@ def inventory(db, src):
     names = [
         dict(
             id=i,
-            full_name=p["PLAYER_FIRST_NAME"] + " " + p["PLAYER_LAST_NAME"],
+            full_name=(p["PLAYER_FIRST_NAME"] + " " + p["PLAYER_LAST_NAME"]).strip(),
             first_name=p["PLAYER_FIRST_NAME"],
             last_name=p["PLAYER_LAST_NAME"],
         )
@@ -70,6 +70,8 @@ def inventory(db, src):
                 (k for k, t in teams.items() if code(t) == nba[n]["TEAM_ABBREVIATION"]),
                 None,
             )
+        if official.get("previous") and official["espn"] != p:
+            official = {}
         if n and p and official.get("birth") and bios.get(p):
             c["identity_status"] = (
                 "VERIFIED"
@@ -79,11 +81,13 @@ def inventory(db, src):
                 )
                 else "IDENTITY_CONFLICT"
             )
-        if n and c["identity_status"] == "VERIFIED":
+        if official.get("previous"):
+            c["identity_reference"]=official["previous"]
+        if n and c["identity_status"] == "VERIFIED" and nba[n]["PLAYER_LAST_NAME"]:
             first, last = nba[n]["PLAYER_FIRST_NAME"], nba[n]["PLAYER_LAST_NAME"]
             c["nba_identity"] = dict(id=n, first_name=first, last_name=last,
                 full_name=f"{first} {last}", source="https://www.nba.com/players",
-                snapshot=snapshot)
+                snapshot=nba[n].get("previous",snapshot))
         tid = c["espn_team_id"]
         c.update(
             birth_date=bios.get(p) or official.get("birth"),
@@ -227,7 +231,7 @@ def review(db, src, candidates):
     cutoff = (date.fromisoformat(snapshot) - timedelta(days=1)).isoformat()
     teams = dict(db.execute("SELECT id,code FROM dd_team"))
     db.execute("DELETE FROM dd_snapshot WHERE snapshot=?", (snapshot,))
-    db.execute("DELETE FROM nba_dd_check WHERE checked=?", (cutoff,))
+    # Retain previously observed NBA evidence on transient provider failures.
     for c in candidates:
         pid, n = c["espn_player_id"], c["nba_player_id"]
         key = f"NBA:{n}" if n else f"ESPN:{pid}"
@@ -492,7 +496,11 @@ def export(db, src, folder):
         player_years=annual[0],
         player_years_all_observed_phases_reconciled=annual[1],
         cutoff=cutoff,
-        nba_active=len(src["nba"]),
+        nba_active=len(src["nba"]) if "nba_directory" not in src["errors"] else None,
+        directory=src.get("directory","NBA.com"),
+        source_errors=src["errors"],
+        espn_teams=len(src["rosters"]),
+        upcoming_teams=len(src["upcoming"]),
         espn_roster=sum(len(r["athletes"]) for r in src["rosters"].values()),
         candidates=len(candidates),
         identified=sum(
@@ -543,9 +551,10 @@ def main():
     args.db.parent.mkdir(exist_ok=True, parents=True)
     db = connect_history(args.db)
     try:
-        src = capture(datetime.now(ET).date())
+        src = capture(datetime.now(ET).date(),db)
         repair = sync(db, src, archive_dir=args.archive_dir)
-        print(export(db, src, args.out))
+        summary=export(db,src,args.out)
+        print({k:v for k,v in summary.items() if k not in ("source_errors","unavailable")})
         (args.out / "reparacion.json").write_text(
             json.dumps(repair, ensure_ascii=False)
         )

@@ -34,3 +34,35 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 restore(target, root)
             self.assertFalse(target.exists())
+
+    def test_reference_requires_same_espn_team_birth_and_name(self):
+        from datetime import date
+        from data.history_sources import previous_identities
+
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE dd_snapshot(context,snapshot)")
+            identity = dict(
+                espn_player_id="1",
+                espn_team_id="2",
+                full_name="Player Test",
+                nba_player_id=10,
+                nba_team_id=100,
+                birth_date="2001-01-01",
+                first_year=2021,
+                identity_status="VERIFIED",
+            )
+            db.execute(
+                "INSERT INTO dd_snapshot VALUES(?,?)",
+                (json.dumps(identity), "2026-12-30"),
+            )
+            a = dict(id="1", fullName="Player Test", dateOfBirth="2001-01-01")
+
+            def links(tid, athlete):
+                return previous_identities(
+                    db, {tid: dict(athletes=[athlete])}, date(2026, 12, 31)
+                )
+
+            self.assertEqual(links("2", a)["1"]["PERSON_ID"], 10)
+            self.assertFalse(links("3", a))
+            self.assertFalse(links("2", a | dict(dateOfBirth="2000-01-01")))
+            self.assertFalse(links("2", a | dict(fullName="Someone Else")))
