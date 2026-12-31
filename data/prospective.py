@@ -80,6 +80,22 @@ def record_start(db, event, day, stamp, source, now):
     )
 
 
+def stale_fixture(db, event, day):
+    """Only a provider observation can supersede a confirmed reschedule."""
+    last = latest_change(db, event)
+    if not last:
+        return False
+    if last[0] == "POSTPONED":
+        return bool(
+            db.execute(
+                """SELECT 1 FROM dd_schedule WHERE event=?
+            AND ? IN (original_day,previous_day,day)""",
+                (event, day),
+            ).fetchone()
+        )
+    return last[0] == "CANCELLED" or last[1] != day
+
+
 def register(db, row):
     now = datetime.now(EAST)
     p = row["player"]
@@ -87,10 +103,7 @@ def register(db, row):
     if not game.get("game_id") or not p["espn_player_id"]:
         return False
     schema(db)
-    last = latest_change(db, game["game_id"])
-    # A cached snapshot of the postponed fixture cannot reinstate it.
-    # A live STATUS_SCHEDULED summary can explicitly reopen the same day.
-    if last and last[0] == "POSTPONED" and last[4] == game["game_date"]:
+    if stale_fixture(db, game["game_id"], game["game_date"]):
         return False
     source = game.get("source") or "ESPN scoreboard"
     reason = game.get("reason") or game.get("reschedule_reason")
@@ -146,6 +159,8 @@ def insert_forecast(db, player, event, day, created, record):
     ):
         raise ValueError("Invalid archived timestamp")
     args = (player, event, day, created, json.dumps(record, allow_nan=False))
+    if stale_fixture(db, event, day):
+        return False
     original = db.execute(
         "SELECT day,created,payload FROM frozen_dd WHERE player=? AND event=?", args[:2]
     ).fetchone()
@@ -246,9 +261,14 @@ def scores(outcomes):
 def last_revision(db, player, event, day, detected, start):
     # Compare instants, not ISO strings with potentially different UTC offsets.
     candidates = db.execute(
-        """SELECT created,payload FROM dd_revisions
-        WHERE player=? AND event=? AND day=? ORDER BY rowid DESC""",
-        (player, event, day),
+        """SELECT created,payload FROM (
+            SELECT created,payload,rowid AS priority FROM dd_revisions
+            WHERE player=? AND event=? AND day=?
+            UNION ALL
+            SELECT created,payload,0 FROM frozen_dd
+            WHERE player=? AND event=? AND day=?
+        ) ORDER BY priority DESC""",
+        (player, event, day) * 2,
     )
     lower, upper = map(Timestamp.fromisoformat, (detected, start))
     return max(

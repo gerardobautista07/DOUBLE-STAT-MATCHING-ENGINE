@@ -228,6 +228,11 @@ class Rescheduling(unittest.TestCase):
         self.at(26, 15)
         self.game.update(game_date="2026-12-27")
         register(self.db, self.row)
+        self.assertEqual(followup(self.db)["revisions"], 1)
+        live = self.summary(status="SCHEDULED", start=False)
+        live["header"]["competitions"][0]["date"] = "2026-12-27T19:00:00-05:00"
+        self.assertEqual(explicit_results(self.db, lambda url: live), {})
+        register(self.db, self.row)
         self.assertEqual(followup(self.db)["revisions"], 2)
         self.assertEqual(
             [
@@ -283,3 +288,40 @@ class Rescheduling(unittest.TestCase):
         self.move()
         result = self.fetch()
         self.assertEqual((result["postponed"], result["rescheduled"]["scored"]), (0, 1))
+
+    def test_late_joiner_original_after_move_and_restore(self):
+        self.move()
+        self.at(28, 14)
+        self.row["player"]["espn_player_id"] = "c"
+        self.assertTrue(register(self.db, self.row))
+        with TemporaryDirectory() as folder:
+            sync_ledger(self.db, folder, True)
+            restored = self.database()
+            sync_ledger(restored, folder)
+            self.db = restored
+            self.game.update(game_date="2026-12-27")
+            self.assertFalse(register(restored, self.row))
+            self.assertEqual(sync_ledger(restored, folder, True), 0)
+            result = self.fetch()
+            self.assertEqual(result["scored"], 0)
+            group = result["rescheduled"]
+            self.assertEqual(group["scored"], 2)
+            self.assertEqual(
+                group["selected"][-1],
+                dict(event="g", player="c", created="2026-12-28T14:00:00-05:00"),
+            )
+            sync_ledger(restored, folder, True)
+            clean = self.database()
+            sync_ledger(clean, folder)
+            self.assertEqual(followup(clean), result)
+
+    def test_new_player_revision_supersedes_original(self):
+        self.move()
+        self.row["player"]["espn_player_id"] = "c"
+        self.assertTrue(register(self.db, self.row))
+        self.at(29, 18)
+        self.row["sports"]["probability"] = 0.1
+        register(self.db, self.row)
+        group = self.fetch()["rescheduled"]
+        self.assertEqual(group["scored"], 2)
+        self.assertAlmostEqual(group["brier"], 0.41)

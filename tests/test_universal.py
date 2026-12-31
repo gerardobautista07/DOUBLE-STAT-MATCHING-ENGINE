@@ -118,6 +118,16 @@ class Universal(unittest.TestCase):
                     len(other["analysis"]["catalog"]["double_double"]["ciphers"]), 8
                 )
 
+                db.execute("""UPDATE dd_snapshot SET context=json_set(context,
+                    '$.next_game.game_date','2026-12-31') WHERE candidate_key='1'""")
+                third = export(db, "2026-12-30", out, model, freeze=True)
+                self.assertEqual(third["roster"], 2)
+                self.assertEqual(third["prospective"]["revisions"], 1)
+                self.assertEqual(
+                    [r[0] for r in db.execute("SELECT day FROM dd_schedule")],
+                    ["2027-01-02"],
+                )
+
     def test_inventory_without_snapshot(self):
         from data.history_store import save_inventory
         from engine.daily_scan import scan_sqlite
