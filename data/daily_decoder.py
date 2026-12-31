@@ -42,3 +42,42 @@ def run_daily_scan(db, scoreboard, reference, history_seasons):
     result.update(reference=reference, inventory_snapshot=snapshot,
                   scope="DAILY_SCHEDULE_ONLY", history_seasons=list(years))
     return result
+
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+    import requests
+    from data.history_store import connect_history
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--reference", required=True)
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--first-season", type=int, default=2004)
+    args = parser.parse_args()
+    day = date.fromisoformat(args.reference)
+    if not args.db.is_file():
+        parser.error("Existing history database required.")
+    response = requests.get(
+        "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+        params={"dates": day.strftime("%Y%m%d"), "limit": 100}, timeout=30)
+    response.raise_for_status()
+    scoreboard = response.json()
+    season = day.year + int(day.month >= 10)
+    db = connect_history(args.db)
+    try:
+        report = run_daily_scan(db, scoreboard, args.reference,
+                                range(args.first_season, season + 1))
+        report["schedule_source"] = response.url
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
+        print("DAILY SCAN:", json.dumps({k: v for k, v in report.items()
+                                       if k != "players"}))
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
