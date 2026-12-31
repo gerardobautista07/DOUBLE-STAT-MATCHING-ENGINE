@@ -1,0 +1,51 @@
+name: Sports History Backfill Pilot
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths:
+      - '.github/workflows/sports-history-backfill.yml'
+  workflow_dispatch:
+    inputs:
+      previous_run_id:
+        description: Run ID containing the source SQLite artifact
+        required: true
+        default: '52899337951'
+      artifact_name:
+        description: Source artifact name
+        required: true
+        default: dd-history-profiles
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate sports tests
+        run: python -m unittest discover -s tests -p 'test_sports*.py' -v
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_run_id || '52899337951' }}
+          name: ${{ inputs.artifact_name || 'dd-history-profiles' }}
+          path: source
+      - name: Enrich a copy of the historical database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t dbs < <(find source -type f \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.db' \))
+          test "${#dbs[@]}" -eq 1
+          mkdir -p output
+          python -c 'import sqlite3,sys; a=sqlite3.connect(sys.argv[1]); b=sqlite3.connect("output/history.sqlite"); a.backup(b); b.close(); a.close()' "${dbs[0]}"
+          python -m sports_probability.backfill --db output/history.sqlite --cache cache --cutoff 2026-12-29 --limit 20 --report output/sports-report.json
+          python -c 'import sqlite3; c=sqlite3.connect("output/history.sqlite"); assert c.execute("PRAGMA integrity_check").fetchone()[0]=="ok"; print("Sports rows:",c.execute("SELECT COUNT(*) FROM sports_game_stats").fetchone()[0])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dd-sports-history
+          path: output/
+          retention-days: 14
