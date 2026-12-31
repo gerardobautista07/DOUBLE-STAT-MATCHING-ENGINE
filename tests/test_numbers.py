@@ -33,3 +33,18 @@ class NumberTests(unittest.TestCase):
         self.assertIn({"input":151,"operation":"PRIME_INDEX","output":36}, numeric_relations(151))
         self.assertIn({"input":36,"operation":"NTH_TRIANGULAR","output":666}, numeric_relations(36))
         self.assertTrue(all(r["output"] <= MAX_NUMBER for r in numeric_relations(MAX_NUMBER)))
+
+
+    def test_bounded_paths(self):
+        from engine.numbers import numerical_paths
+        paths=list(numerical_paths(151))
+        chain=next(p for p in paths if p["operation"]=="PRIME_INDEX_THEN_NTH_TRIANGULAR")
+        self.assertEqual(chain["output"],666)
+        self.assertEqual([s["output"] for s in chain["path"]],[36,666])
+        self.assertTrue(all(len(p["path"])<=2 for p in paths))
+        self.assertTrue(any(p["output"]==118 and p["operation"]=="PRIME_INDEX" for p in numerical_paths(647)))
+
+    def test_compatibility_adapter(self):
+        from engine.numerical_relations import relations
+        self.assertEqual(relations(151),[(r["operation"].lower(),r["output"]) for r in numeric_relations(151)])
+        self.assertEqual(relations(151,limit=100),[])
