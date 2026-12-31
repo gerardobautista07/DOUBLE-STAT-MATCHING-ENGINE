@@ -20,7 +20,19 @@ def nba_page(path):
 
 
 def profile(p):
-    data = nba_page(f"player/{p['PERSON_ID']}/{p['PLAYER_SLUG']}")["player"]
+    page = nba_page(f"player/{p['PERSON_ID']}/{p['PLAYER_SLUG']}")
+    if "player" not in page:
+        page = nba_page(f"player/{p['PERSON_ID']}")
+    if "player" not in page:
+        # NBA.com puede redirigir a una ficha afiliada. Solo contrastar la fecha civil.
+        info = next(
+            i for i in page["stats"]["resultSets"] if i["name"] == "CommonPlayerInfo"
+        )
+        bio = dict(zip(info["headers"], info["rowSet"][0], strict=True))
+        if bio["PERSON_ID"] != p["PERSON_ID"]:
+            raise ValueError("ID de ficha afiliada inconsistente")
+        return dict(birth=bio["BIRTHDATE"][:10], team=p["TEAM_ID"], games=[])
+    data = page["player"]
     info = data["info"]
     if info["PERSON_ID"] != p["PERSON_ID"]:
         raise ValueError("ID NBA inconsistente")

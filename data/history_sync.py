@@ -208,6 +208,8 @@ def review(db, src, candidates):
     snapshot = src["day"]
     cutoff = (date.fromisoformat(snapshot) - timedelta(days=1)).isoformat()
     teams = dict(db.execute("SELECT id,code FROM dd_team"))
+    db.execute("DELETE FROM dd_snapshot WHERE snapshot=?", (snapshot,))
+    db.execute("DELETE FROM nba_dd_check WHERE checked=?", (cutoff,))
     for c in candidates:
         pid, n = c["espn_player_id"], c["nba_player_id"]
         key = f"NBA:{n}" if n else f"ESPN:{pid}"
@@ -401,8 +403,30 @@ def export(db, src, folder):
         (SELECT espn_player_id FROM active_inventory WHERE snapshot_date=?)""",
         (cutoff, snapshot),
     ).fetchone()
+    annual = db.execute(
+        """SELECT count(*),sum(ok) FROM (
+        SELECT espn_player_id,season_end,min(status='COUNT_RECONCILED') AS ok
+        FROM season_coverage WHERE cutoff=? AND espn_player_id IN (
+        SELECT espn_player_id FROM active_inventory WHERE snapshot_date=?)
+        GROUP BY espn_player_id,season_end)""",
+        (cutoff, snapshot),
+    ).fetchone()
+    active = db.execute(
+        """SELECT count(distinct espn_player_id),count(*),sum(dd) FROM player_games
+        WHERE game_date<=? AND espn_player_id IN (SELECT espn_player_id FROM active_inventory
+        WHERE snapshot_date=? AND nba_player_id IS NOT NULL)""",
+        (cutoff, snapshot),
+    ).fetchone()
     data = dict(
         snapshot=snapshot,
+        nba_subset=dict(
+            histories=active[0],
+            appearances=active[1],
+            dd=active[2],
+            careers=Counter(c["coverage"] for c in candidates if c["nba_player_id"]),
+        ),
+        player_years=annual[0],
+        player_years_all_observed_phases_reconciled=annual[1],
         cutoff=cutoff,
         nba_active=len(src["nba"]),
         espn_roster=sum(len(r["athletes"]) for r in src["rosters"].values()),

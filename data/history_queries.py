@@ -108,3 +108,83 @@ def query_dd(connection, espn_player_id, seasons, season_types, cutoff, *,
         "next_game_if_matching_context": games+1,
     }
 
+
+
+def historical_input(db, candidate_key, snapshot):
+    """Contexto DD observado al cierre anterior. No confundirlo con una carrera certificada."""
+    import json
+
+    row = db.execute(
+        "SELECT * FROM dd_snapshot WHERE snapshot=? AND candidate_key=?",
+        (iso_date(snapshot), candidate_key),
+    ).fetchone()
+    if not row or row["cutoff"] >= snapshot:
+        raise HistoryCoverageError("Sin corte previo")
+    p = json.loads(row["context"])
+    teams = dict(db.execute("SELECT id,code FROM dd_team"))
+    pid = p["espn_player_id"]
+    games = []
+    for g in db.execute(
+        """SELECT * FROM effective_player_games WHERE espn_player_id=?
+                          AND game_date<=? ORDER BY game_date,event_id""",
+        (pid, row["cutoff"]),
+    ):
+        y = g["season_end"]
+        games.append(
+            dict(
+                game_id=g["event_id"],
+                game_date=g["game_date"],
+                season=f"{y-1}-{y%100:02}",
+                season_type=(
+                    "Regular Season" if g["season_type"] == "REGULAR" else "Playoffs"
+                ),
+                team=teams[g["team_id"]],
+                opponent=teams[g["opponent_id"]],
+                location=g["location"],
+                dd=g["dd"],
+            )
+        )
+    if row["status"] in ("COUNT_RECONCILED", "CERTIFIED"):
+        checks = db.execute(
+            """SELECT season_end,season_type,observed_games,status FROM season_coverage
+                         WHERE espn_player_id=? AND cutoff=?""",
+            (pid, row["cutoff"]),
+        ).fetchall()
+        from collections import Counter
+
+        seen = Counter(
+            (
+                int(g["season"][:4]) + 1,
+                "REGULAR" if g["season_type"] == "Regular Season" else "PLAYOFFS",
+            )
+            for g in games
+        )
+        if (
+            not checks
+            or any(r["status"] != "COUNT_RECONCILED" for r in checks)
+            or seen != Counter({(r[0], r[1]): r[2] for r in checks})
+        ):
+            raise HistoryCoverageError("Cobertura modificada desde la revisión")
+    fixture = p["next_game"]
+    if fixture and fixture["game_date"] < snapshot:
+        raise HistoryCoverageError("Partido anterior al corte")
+    if fixture:
+        y = fixture["season_end"]
+        p.update(
+            opponent=teams[fixture["opponent_id"]],
+            arena=fixture.get("arena"),
+            location=fixture["location"],
+            season=f"{y-1}-{y%100:02}",
+            season_type=(
+                "Regular Season" if fixture["season_type"] == "REGULAR" else "Playoffs"
+            ),
+        )
+    return dict(
+        p,
+        player_name=p["full_name"],
+        game_history=games,
+        debut_date=row["debut"],
+        coverage=row["status"],
+        cutoff=row["cutoff"],
+        audit=json.loads(row["audit"]),
+    )

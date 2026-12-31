@@ -167,7 +167,7 @@ def analyze(p, day):
         stats = {k:v for k,v in stats.items() if not k.endswith("/ carrera")}
     words = catalog(p, day)
     dates = {"jornada": calendar_values(day)}
-    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", None if p.get("season_only") else history[0]["game_date"])]:
+    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", None if p.get("season_only") else p.get("debut_date", history[0]["game_date"]))]:
         if raw:
             start = date.fromisoformat(raw)
             if start > day:
@@ -277,3 +277,59 @@ if __name__ == "__main__":
     parser.add_argument("file", type=Path)
     args = parser.parse_args()
     print(json.dumps(slate(json.loads(args.file.read_text())), ensure_ascii=False, indent=2))
+
+
+def historical_dd(db, candidate_key, snapshot, *, evidence=False, phrases=()):
+    """Devuelve evidencia y contadores sin atribuir rango de carrera a datos parciales."""
+    from data.history_queries import historical_input
+
+    p = historical_input(db, candidate_key, snapshot)
+    fixture = p["next_game"]
+    data = {k: v for k, v in p.items() if k != "game_history"}
+    data.update(observed=None, certified=None)
+    if not p["game_history"]:
+        return data
+    if not fixture:
+        # Sin partido programado no hay hito aplicable. Mantener los recuentos observados.
+        rows = p["game_history"]
+        groups = {"total / carrera": rows}
+        for field, value in (
+            ("location", "HOME"),
+            ("location", "AWAY"),
+            ("team", p["team"]),
+            ("season_type", REG),
+            ("season_type", PLAY),
+        ):
+            groups[field + " / " + str(value)] = [g for g in rows if g[field] == value]
+        data["observed"] = {
+            key: (
+                dict(
+                    games=len(group),
+                    dd=sum(g["dd"] for g in group),
+                    last_dd=next(
+                        (g["game_date"] for g in reversed(group) if g["dd"]), None
+                    ),
+                )
+                if group
+                else None
+            )
+            for key, group in groups.items()
+        }
+        return data
+    if evidence:
+        from engine.symbolic_catalog import SYMBOLIC_REFERENCES
+
+        p["phrases"] = [*SYMBOLIC_REFERENCES.values(), *phrases]
+        if p["coverage"] in ("CERTIFIED", "COUNT_RECONCILED"):
+            data["evidence"] = analyze(p, date.fromisoformat(fixture["game_date"]))
+    stats, _ = summarize(p, date.fromisoformat(fixture["game_date"]))
+    for key, item in stats.items():
+        if p["coverage"] not in ("CERTIFIED", "COUNT_RECONCILED"):
+            item.pop("next_dd", None)
+            item.pop("next_game", None)
+        if not item["games"] and p["coverage"] != "CERTIFIED":
+            stats[key] = None
+    data["observed"] = stats
+    if p["coverage"] == "CERTIFIED":
+        data["certified"] = stats
+    return data
