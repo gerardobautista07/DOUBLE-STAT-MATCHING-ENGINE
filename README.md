@@ -1,5 +1,30 @@
 # Jornada DD integrada
 
+## H.0.2 · Operación y recuperación de la jornada
+
+[Auditoría del cierre](reports/H0.2.md) · [Inventario y pronósticos](reports/operation/jornada.csv) · [Partidos e identificador de ejecución](reports/operation/evidencia.json) · [Seguimiento](reports/operation/resumen.json)
+
+En GitHub Actions ejecutar **Jornada NBA** en `main` con `verify_only=false`. La jornada captura las 30 plantillas y horarios de ESPN, actualiza el histórico hoopR y consulta actas ESPN para cerrar pronósticos. Las fichas NBA y el contraste independiente de NBA CDN pueden faltar. En ese caso se conserva el estado de la fuente. Solo se reutilizan vínculos NBA verificados con el mismo ID ESPN, nombre normalizado, nacimiento y equipo. El archivo de Kaggle sigue disponible para auditorías históricas y deja de ser requisito diario.
+
+El directorio `reports/operation/` se actualiza en cada jornada con resultados de ambos motores. Los escenarios completos se guardan en el artefacto `cobertura`, archivo `universal/jugadores.jsonl.gz`. El CSV incluye abstenciones. Cada probabilidad se refiere al DD deportivo condicionado a participar. La gematría sigue siendo descriptiva. Verificar la conclusión del trabajo completo antes de declarar éxito.
+
+### Restauración en un entorno limpio
+
+Instalar `python -m pip install -r requirements-sports.txt pytest`. Con el repositorio actualizado, la última copia se recupera siguiendo los pasos de `.github/workflows/jornada.yml`. El manifiesto Git `recovery/latest.json` identifica el archivo por SHA-256 en la publicación `dd-history`. El arranque inicial usa la copia versionada `recovery/history.sqlite.xz`. Si se pierde el servicio de publicaciones, se puede recuperar esa base inicial en un directorio limpio y volver a sincronizar hasta el corte vigente.
+
+```bash
+python -m data.checkpoint restore recovery
+python -m data.history_sync
+python -m data.sports_inputs
+python -m data.cdn_contrast
+python -m engine.daily_scan
+python -m engine.universal --model models/2026-12-30 --ledger reports/ledger --freeze
+```
+
+La última orden restaura el ledger y añade pronósticos reales si procede. Para inspeccionar sin emitirlos, usar `sync_ledger(db, "reports/ledger", write=False)` tras abrir SQLite con `connect_history`. El restaurador verifica la suma, el tamaño, la integridad, las claves externas y el inventario. Rechaza bases existentes, diarios laterales y copias incompletas. Ante un fallo de verificación, conservar la base y sus diarios, investigar la discrepancia y recuperar otra copia válida por separado. La caché de CSV solo acelera descargas.
+
+## Registro prospectivo
+
 [H.0 y H.1 · Registro, resultados de Reid y López y fuentes](reports/H1.md)
 
 Tras preparar SQLite, la jornada operativa guarda los originales, las revisiones y los resultados en tablas separadas. El flujo de GitHub añade lotes en `reports/ledger`. En encuentros sin cambios se evalúa el primer pronóstico. Los reprogramados se evalúan aparte con el último pronóstico desde el cambio y anterior al inicio efectivo verificado, incluido el original de un jugador incorporado después del cambio. Véase [H.0.1 · Reprogramaciones](reports/H0.1.md).
@@ -23,7 +48,7 @@ Para reproducir la ampliación desde los archivos locales de la captura, instala
 `pip install -r requirements-sports.txt pytest` y ejecutar, en orden, `python -m data.sports_inputs`,
 `python -m data.archive_context` y `python -m engine.daily_scan`. Los dos primeros requieren
 `.career/history.sqlite`, `.career/box/*.csv`, `.career/Games.csv` y `.career/PlayerStatistics.csv`.
-La base y los archivos de proveedores permanecen locales. Las consultas deportivas se exponen en
+Los archivos fuente permanecen locales. La jornada publica copias verificadas de la base SQLite. Las consultas deportivas se exponen en
 `sports_probability.bulk_model_pilot.shared_dataset(db, snapshot)`. No se deben reutilizar los resultados
 de evaluación para seleccionar configuraciones.
 
