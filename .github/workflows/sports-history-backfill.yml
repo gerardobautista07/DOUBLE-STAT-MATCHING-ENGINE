@@ -9,7 +9,7 @@ on:
       previous_run_id:
         description: Run ID containing the source SQLite artifact
         required: true
-        default: '52902595613'
+        default: '52902830219'
       artifact_name:
         description: Source artifact name
         required: true
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id || '52902595613' }}
+          run-id: ${{ inputs.previous_run_id || '52902830219' }}
           name: ${{ inputs.artifact_name || 'dd-sports-history' }}
           path: source
       - name: Enrich a copy of the historical database
