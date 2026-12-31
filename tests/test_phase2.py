@@ -175,3 +175,24 @@ class ExpandedRadar(unittest.TestCase):
         from engine.numbers import numeric_relations
         for n,operation,value in ((81,"SQUARE_ROOT",9),(125,"CUBE_ROOT",5),(233,"FIBONACCI_INDEX",13)):
             self.assertIn(dict(input=n,operation=operation,output=value),numeric_relations(n))
+
+    def test_pilot_dimensions(self):
+        from data.decoder_adapter import query_labels
+        from examples.demo import player
+        from engine.scenarios import summarize
+        from datetime import date
+        p=player(120)
+        day=date(2026,12,29)
+        p.update(next_game={"game_date":day.isoformat()},cutoff="2026-12-28",coverage="CERTIFIED")
+        for g in p["game_history"]:
+            g["arena"]=p["arena"]
+        stats,_=summarize(p,day)
+        labels=query_labels(p)
+        self.assertEqual(len(labels),34)
+        self.assertTrue(set(labels.values())<=stats.keys())
+        self.assertEqual(stats["total / arena"]["games"],120)
+        projections=build_projections(dict(p,observed=stats))
+        self.assertLess(len(projections),sum("next_dd" in r for r in stats.values()))
+        p["game_history"][0].pop("arena")
+        stats,_=summarize(p,day)
+        self.assertNotIn("next_dd",stats["total / arena"])

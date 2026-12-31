@@ -43,3 +43,10 @@ def validate_team_catalog():
         raise ValueError("Hay abreviaturas duplicadas.")
 
     return True
+
+# Current alignment. Earlier seasons must supply their own historical division.
+DIVISIONS = {code: name for name, codes in {
+    'Atlantic':'BOS BKN NYK PHI TOR', 'Central':'CHI CLE DET IND MIL',
+    'Southeast':'ATL CHA MIA ORL WAS', 'Northwest':'DEN MIN OKC POR UTA',
+    'Pacific':'GSW LAC LAL PHX SAC', 'Southwest':'DAL HOU MEM NOP SAS',
+}.items() for code in codes.split()}

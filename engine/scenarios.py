@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from engine.numbers import numeric_relations
 from pathlib import Path
 
-from data.nba_teams import NBA_TEAMS
+from data.nba_teams import NBA_TEAMS, DIVISIONS
 from engine.dates import last_anniversary, next_anniversary
 from engine.gematria import calculate_gematria, normalize_text
 
@@ -91,6 +91,8 @@ def summarize(p, day):
     year = day.year - (day.month < 10)
     season = p.get("season", f"{year}-{(year+1)%100:02}")
     groups = defaultdict(list)
+    # Preserve observations even when venue or historical alignment is incomplete.
+    gaps=set()
     active = set()
     seen = set()
     for g in sorted(p["game_history"], key=lambda row: row["game_date"]):
@@ -110,8 +112,27 @@ def summarize(p, day):
         same = conf == ("East" if rival in EAST else "West")
         weekday = dt.weekday() == day.weekday()
         current = g["season"] == season
+        month=dt.month==day.month
+        division=g.get("opponent_division") or (DIVISIONS.get(g["opponent"]) if dt>=date(2004,10,1) else None)
+        if not division or not DIVISIONS.get(rival):
+            gaps.add("división rival")
+        if not g.get("arena") or not p.get("arena"):
+            gaps.add("arena")
+        for attribute in ("team","season","opponent"):
+            groups[f"archivo / {attribute} / {g[attribute]}"].append(g)
         for scope in dict.fromkeys(("total", g["season_type"], phase)):
             filters = {
+                "mes":month,"fecha":month and dt.day==day.day,
+                "mes y sede":month and venue,"día y sede":weekday and venue,
+                "día y rival":weekday and vs,
+                "división rival":bool(division and division==DIVISIONS.get(rival)),
+                "arena":bool(p.get("arena") and p["arena"]==g.get("arena")),
+                "temporada y rival y sede":current and vs and venue,
+                "temporada y equipo y sede":current and own and venue,
+                "temporada y duelo":current and own and vs,
+                "temporada y día y sede":current and weekday and venue,
+                "temporada y día y rival":current and weekday and vs,
+                "temporada y mes y sede":current and month and venue,
                 "carrera": True, "temporada": current,
                 "HOME": g["location"] == "HOME", "AWAY": g["location"] == "AWAY",
                 "rival": vs, "rival y sede": vs and venue,
@@ -132,13 +153,18 @@ def summarize(p, day):
     if not seen:
         raise ValueError("Sin partidos anteriores verificables")
     stats = {}
+    canonical={}
     for key in sorted(groups.keys() | active):
         rows = groups[key]
         hits = [g for g in rows if g["dd"]]
         stats[key] = dict(games=len(rows), dd=len(hits),
                           last_game=rows[-1]["game_date"] if rows else None,
                           last_dd=hits[-1]["game_date"] if hits else None)
-        if key in active:
+        if key.split(" / ")[-1] in gaps:
+            stats[key]["incomplete"]=True
+        elif key in active:
+            signature=tuple(g["game_id"] for g in rows)
+            stats[key]["equivalent_to"]=canonical.setdefault(signature,key)
             stats[key].update(next_game=len(rows)+1, next_dd=len(hits)+1)
     return stats, groups["total / carrera"]
 
@@ -309,7 +335,7 @@ def historical_dd(db, candidate_key, snapshot, *, evidence=False, phrases=()):
         if p["coverage"] not in ("CERTIFIED", "COUNT_RECONCILED"):
             item.pop("next_dd", None)
             item.pop("next_game", None)
-        if not item["games"] and p["coverage"] != "CERTIFIED":
+        if item.get("incomplete") or (not item["games"] and p["coverage"] != "CERTIFIED"):
             stats[key] = None
     data["observed"] = stats
     if p["coverage"] == "CERTIFIED":
