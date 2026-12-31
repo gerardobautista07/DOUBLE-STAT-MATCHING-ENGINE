@@ -12,7 +12,10 @@ def pregame(now, cutoff, day, tip):
         return False
     if not tip:
         return now.date().isoformat() < day
-    start = Timestamp.fromisoformat(tip.replace("Z", "+00:00"))
+    try:
+        start = Timestamp.fromisoformat(tip.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return False
     return bool(
         start.tzinfo
         and start.astimezone(EAST).date().isoformat() == day
@@ -139,6 +142,8 @@ def followup(db):
 
 
 def schema(db):
+    # REPLACE performs a delete before insert. Make the immutable triggers apply to it too.
+    db.execute("PRAGMA recursive_triggers=ON")
     db.execute("""CREATE TABLE IF NOT EXISTS frozen_dd(
         player TEXT,event TEXT,day TEXT,created TEXT,payload TEXT,
         PRIMARY KEY(player,event))""")

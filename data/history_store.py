@@ -108,7 +108,7 @@ def connect_history(path):
     connection.row_factory = sqlite3.Row
     view=connection.execute("SELECT sql FROM sqlite_master WHERE type='view' AND name='effective_player_games'").fetchone()
     migration="DROP VIEW effective_player_games;" if view and "COALESCE(a.game_date" not in view[0] else ""
-    connection.executescript("PRAGMA foreign_keys=ON; BEGIN;"+migration+SCHEMA+"COMMIT;")
+    connection.executescript("PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; BEGIN;"+migration+SCHEMA+"COMMIT;")
     return connection
 
 

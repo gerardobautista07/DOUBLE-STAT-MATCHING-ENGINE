@@ -126,6 +126,10 @@ class Validation(unittest.TestCase):
             ),
             (1, 0),
         )
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute(
+                "INSERT OR REPLACE INTO frozen_dd SELECT player,event,day,created,'{}' FROM frozen_dd"
+            )
         for table in ("frozen_dd", "dd_revisions", "dd_results"):
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute(f"DELETE FROM {table}")
