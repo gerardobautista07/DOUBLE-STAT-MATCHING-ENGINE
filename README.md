@@ -17,6 +17,10 @@ Estimar la probabilidad de DD en el próximo partido mediante datos verificables
 - Reportar probabilidad condicionada a jugar; incondicional solo con disponibilidad modelada. Separar probabilidad, incertidumbre, calidad de datos y consenso. No inventar porcentajes ni imputar certeza por datos faltantes.
 - Gematría no altera la probabilidad deportiva sin evidencia incremental reproducible fuera de muestra. Cualquier investigación de ese valor es una evaluación dentro de los dos motores existentes, no otro motor.
 
+### Vías de consecución del DD
+
+Modelar PTS+REB, PTS+AST y REB+AST, con especial atención a REB y AST como posibles factores limitantes, dado que alcanzar 10 PTS suele ser más frecuente. Verificar esta premisa por jugador, rol, minutos y rival. Aprender ponderaciones de datos históricos, no imponer multiplicadores arbitrarios. Estimar distribución conjunta y dependencia entre las tres categorías, tasas de alcanzar 10, distancia al umbral y matchup específico. La probabilidad total es la unión de las tres vías, no su suma; si las tres categorías alcanzan 10, contar un solo DD. Excluir STL/BLK del objetivo. Validar fuera de muestra cualquier mejora.
+
 ## Motor 2 — Gematria & Numerical Intelligence
 
 Detectar conexiones exactas, limpias, multidimensionales, no meras coincidencias aisladas ni relaciones forzadas. Mantener profundidad completa aun cuando la probabilidad deportiva sea baja.
