@@ -9,7 +9,7 @@ on:
       previous_run_id:
         description: Run ID containing the source SQLite artifact
         required: true
-        default: '52899787332'
+        default: '52902044298'
       artifact_name:
         description: Source artifact name
         required: true
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_run_id || '52899787332' }}
+          run-id: ${{ inputs.previous_run_id || '52902044298' }}
           name: ${{ inputs.artifact_name || 'dd-sports-history' }}
           path: source
       - name: Enrich a copy of the historical database
@@ -46,6 +46,8 @@ jobs:
           python -c 'import sqlite3; c=sqlite3.connect("output/history.sqlite"); assert c.execute("PRAGMA integrity_check").fetchone()[0]=="ok"; print("Sports rows:",c.execute("SELECT COUNT(*) FROM sports_game_stats").fetchone()[0])'
       - name: Diagnose training coverage
         run: python -m sports_probability.coverage_audit --db output/history.sqlite --start 2019-10-01 --end 2026-12-29 --report output/coverage-report.json
+      - name: Audit retrospective prefixes
+        run: python -m sports_probability.retrospective_audit --db output/history.sqlite --start 2019-10-01 --end 2026-12-29 --report output/retrospective-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: dd-sports-history
