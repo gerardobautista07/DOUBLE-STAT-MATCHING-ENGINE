@@ -4,7 +4,7 @@ from datetime import date
 from engine.symbolic_catalog import build_catalog
 from engine.milestone_radar import scan_milestones
 from engine.temporal_matching import temporal_matches
-from engine.convergence import group_convergences, expression_chains, ranked_links
+from engine.convergence import numerical_bridges, group_convergences, expression_chains, ranked_links
 from engine.gematria import calculate_gematria
 
 
@@ -22,7 +22,10 @@ def decode_game(
     date.fromisoformat(game_date)
     if not player_id:
         raise ValueError("Player identity required.")
-    catalog = build_catalog(**context)
+    day=date.fromisoformat(game_date)
+    catalog = build_catalog(**{**context,
+        "weekday":"Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()[day.weekday()],
+        "month":"January February March April May June July August September October November December".split()[day.month-1]})
     catalog.update(extra or {})
     milestones = []
     temporal = temporal_matches(
@@ -46,11 +49,14 @@ def decode_game(
             continue
         milestones.extend(scan_milestones(projection, catalog))
         last_dd = projection.get("last_dd_date")
-        if last_dd:
+        last_game=projection.get("last_game_date")
+        if any(d and d>=game_date for d in (last_dd,last_game)):
+            raise ValueError("Historical event must precede target")
+        if last_dd or last_game:
             for row in temporal_matches(
-                game_date, last_dd_date=last_dd, expressions=catalog
+                game_date, last_dd_date=last_dd,last_game_date=last_game, expressions=catalog
             ):
-                if row["temporal_role"] == "since_last_dd":
+                if row["temporal_role"] in ("since_last_dd","since_last_game"):
                     item = {**row, "scope": projection["scope"]}
                     if item not in temporal:
                         temporal.append(item)
@@ -66,6 +72,9 @@ def decode_game(
             k: {"phrase": v, "ciphers": calculate_gematria(v)}
             for k, v in catalog.items()
         },
+        "numerical_bridges":numerical_bridges(milestones,temporal),
+        "alerts_666":[m["scope"] for m in milestones if m["counter"]=="games" and
+                      m["milestone"]==666 and m["expression_role"]=="symbolic" and not m["path"]],
         "ranked_links": ranked_links(milestones, temporal),
         "player_id": player_id,
         "game_date": game_date,

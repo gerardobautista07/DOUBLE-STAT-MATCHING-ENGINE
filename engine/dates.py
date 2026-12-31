@@ -1,11 +1,13 @@
-from calendar import monthrange
 from datetime import date
+from calendar import monthrange
 
 
 def completed_years(start: date, end: date) -> int:
+    if end < start:
+        raise ValueError("Intervalo invertido")
     years = end.year - start.year
 
-    if (end.month, end.day) < (start.month, start.day):
+    if end < anniversary_date(start, end.year):
         years -= 1
 
     return years
@@ -146,6 +148,7 @@ def event_date_analysis(event_date: str) -> dict:
             for digit in event.strftime("%Y%m%d")
         ),
     }
+
 
 
 def digit_sum(number: int) -> int:

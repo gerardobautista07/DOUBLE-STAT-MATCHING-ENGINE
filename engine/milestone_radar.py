@@ -1,10 +1,10 @@
 """Exact milestone evidence from reconciled conditional projections."""
 from engine.gematria import calculate_gematria
-from engine.numbers import numeric_relations, MAX_NUMBER
+from engine.numbers import numerical_paths, MAX_NUMBER
 
 
 def scan_milestones(projection, expressions=None):
-    """Return direct and one-step matches, never a probability or career certificate."""
+    """Return direct and bounded chained matches, never a probability or career certificate."""
     if projection.get("coverage_status") != "COUNT_RECONCILED":
         raise ValueError("Reconciled scope required.")
     if not projection["applies"]:
@@ -26,12 +26,13 @@ def scan_milestones(projection, expressions=None):
             raise ValueError("Inconsistent game projection.")
         if projection["outcomes"]["DNP"][counter] != current:
             raise ValueError("Inconsistent DNP projection.")
-        relations = [{"operation": "EXACT_EQUALITY", "output": future}]
-        relations.extend(numeric_relations(future))
-        for relation in relations:
+        if counter == 'dd' and projection['outcomes']['PLAYS_NO_DD'][counter] != current:
+            raise ValueError('Inconsistent no-DD projection.')
+        for relation in numerical_paths(future):
             for role, phrase, cipher in targets.get(relation["output"], []):
                 evidence.append({"scope": projection["scope"], "counter": counter,
                     "current": current, "milestone": future, "condition": condition,
                     "operation": relation["operation"], "value": relation["output"],
+                    "path": relation["path"],
                     "expression_role": role, "expression": phrase, "cipher": cipher})
     return evidence

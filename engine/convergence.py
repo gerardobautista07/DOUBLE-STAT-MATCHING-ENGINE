@@ -117,7 +117,7 @@ def ranked_links(milestones, temporal):
             role = row["expression_role"]
             family = (
                 role.split("_")[0]
-                if role.startswith(("team_", "opponent_", "player_"))
+                if role.startswith(("team_", "opponent_", "player_", "arena_"))
                 else role
             )
             if family in ("first_name", "last_name", "first_name_dd", "last_name_dd"):
@@ -125,11 +125,13 @@ def ranked_links(milestones, temporal):
             direct = (
                 row["operation"] == "EXACT_EQUALITY"
                 if origin == "milestone"
-                else not row["operation"].startswith("CONCAT")
+                else not row["operation"].startswith("CONCAT") and not row.get("path")
             )
             families = {family, origin}
             if origin == "milestone" and direct and row["counter"] == "dd":
                 group["direct_dd"] = True
+                if role in ("double_double","player_dd"):
+                    group["dd_target"]=True
             group["roles"].update(families)
             if direct:
                 group["direct"].update(families)
@@ -141,10 +143,18 @@ def ranked_links(milestones, temporal):
         for k in ("roles", "direct"):
             group[k] = sorted(group[k])
         group["primary"] = bool(group.get("direct_dd") and "date" in group["direct"])
+        direct=set(group["direct"])
+        contextual=bool(direct & {"player","team","opponent","arena"})
+        anchor=group.get("dd_target",False)
+        group["grade"]=("S" if anchor and contextual and group["primary"] else
+                        "A+" if anchor and (contextual or group["primary"]) else
+                        "A" if group.get("direct_dd") else
+                        "B" if "milestone" in direct else "C")
         result.append(group)
     return sorted(
         result,
         key=lambda g: (
+            ("S","A+","A","B","C").index(g["grade"]),
             -int(g["primary"]),
             -int(g.get("direct_dd", False)),
             -int("milestone" in g["direct"]),
@@ -153,3 +163,36 @@ def ranked_links(milestones, temporal):
             g["value"],
         ),
     )
+def numerical_bridges(milestone_rows, temporal_rows):
+    """Shared values across expressions, with conservative origin accounting.
+
+    Distinct origins are structural, not statistically independent evidence.
+    """
+    groups = {}
+    for family, rows in (("milestone", milestone_rows), ("temporal", temporal_rows)):
+        for row in rows:
+            value = row["value"]
+            g = groups.setdefault(value, {"value":value,"expressions":set(),
+                "origins":set(),"families":set(),"evidence":[],"roles":set()})
+            g["expressions"].add(normalize_text(row["expression"]))
+            g["families"].add(family)
+            g["roles"].add(row["expression_role"])
+            origin = ((family,row["counter"]) if family=="milestone"
+                      else (family,row["start_date"],row["end_date"]))
+            g["origins"].add(origin)
+            item={"family":family,**row}
+            if item not in g["evidence"]:
+                g["evidence"].append(item)
+    result=[]
+    for g in groups.values():
+        if len(g["expressions"])<2 or len(g["origins"])<2:
+            continue
+        g["distinct_origins"]=len(g.pop("origins"))
+        g["expressions"]=sorted(g["expressions"])
+        g["families"]=sorted(g["families"])
+        g["roles"]=sorted(g["roles"])
+        g["cross_domain"]=len(g["families"])>1
+        g["dd_milestone_anchor"]=any(r.get("counter")=="dd" and r.get("condition")=="PLAYS_DD" for r in g["evidence"])
+        g["interpretation"]="STRUCTURAL_CONVERGENCE_NOT_PROBABILITY"
+        result.append(g)
+    return sorted(result,key=lambda g:(-int(g["dd_milestone_anchor"]),-int(g["cross_domain"]),-g["distinct_origins"],g["value"]))

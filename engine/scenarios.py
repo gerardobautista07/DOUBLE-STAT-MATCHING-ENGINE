@@ -56,7 +56,7 @@ def number_links(limit):
             "TRIANGULAR_INDEX":"índice triangular","NTH_TRIANGULAR":"triangular"}
     links=defaultdict(list)
     for n in range(1,limit+1):
-        links[n]=[(labels[r["operation"]],r["output"]) for r in numeric_relations(n)
+        links[n]=[(labels.get(r["operation"],r["operation"]),r["output"]) for r in numeric_relations(n)
                   if r["output"]<=limit and r["output"]!=n]
     return links
 
@@ -149,7 +149,7 @@ def analyze(p, day):
         stats = {k:v for k,v in stats.items() if not k.endswith("/ carrera")}
     words = catalog(p, day)
     dates = {"jornada": calendar_values(day)}
-    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", None if p.get("season_only") else p.get("debut_date", history[0]["game_date"]))]:
+    for key, raw in [("cumpleaños", p.get("birth_date")), ("debut", None if p.get("season_only") else p.get("debut_date"))]:
         if raw:
             start = date.fromisoformat(raw)
             if start > day:

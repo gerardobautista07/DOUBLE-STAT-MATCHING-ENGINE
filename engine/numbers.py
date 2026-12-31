@@ -56,13 +56,29 @@ def triangular_index(value):
     return (root - 1)//2 if value and root*root == 8*value+1 else None
 
 
+@lru_cache(maxsize=1)
+def _sequences():
+    # F1=F2=1 is ambiguous for inverse lookup.
+    fib=[0,1]
+    while fib[-1]<=MAX_NUMBER:
+        fib.append(fib[-1]+fib[-2])
+    return fib,{n:i for i,n in enumerate(fib) if n>1},{i**3:i for i in range(1,101)}
+
+
 def numeric_relations(value):
     """Each result is an explicitly labeled one-step directed relation.
 
     Outputs outside the research domain are omitted, not approximated.
     """
     value = _integer(value)
+    fib,indices,cubes=_sequences()
     candidates = [
+        ("SQUARE",value**2 if value else None),
+        ("SQUARE_ROOT",isqrt(value) if value and isqrt(value)**2==value else None),
+        ("CUBE",value**3 if value else None),
+        ("CUBE_ROOT",cubes.get(value)),
+        ("NTH_FIBONACCI",fib[value] if 0<value<len(fib) else None),
+        ("FIBONACCI_INDEX",indices.get(value)),
         ("PRIME_INDEX", prime_index(value)),
         ("NTH_PRIME", nth_prime(value) if 1 <= value <= MAX_PRIME_INDEX else None),
         ("TRIANGULAR_INDEX", triangular_index(value)),
@@ -70,4 +86,20 @@ def numeric_relations(value):
     ]
     return [{"input": value, "operation": op, "output": result}
             for op, result in candidates
-            if result is not None and result <= MAX_NUMBER]
+            if result is not None and result != value and result <= MAX_NUMBER]
+
+
+def numerical_paths(value):
+    """Direct and one-step paths plus the predefined prime-index triangular chain.
+
+    No arbitrary recursive expansion or inverse cycles.
+    """
+    value = _integer(value)
+    yield {"operation":"EXACT_EQUALITY","output":value,"path":[]}
+    for step in numeric_relations(value):
+        yield {"operation":step["operation"],"output":step["output"],"path":[step]}
+        if step["operation"] == "PRIME_INDEX":
+            for second in numeric_relations(step["output"]):
+                if second["operation"] == "NTH_TRIANGULAR" and second["output"] != value:
+                    yield {"operation":"PRIME_INDEX_THEN_NTH_TRIANGULAR",
+                           "output":second["output"],"path":[step,second]}

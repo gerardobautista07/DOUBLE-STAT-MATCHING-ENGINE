@@ -161,3 +161,17 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(
             db.execute("SELECT debut FROM archive_check").fetchone()[0], day
         )
+
+class ExpandedRadar(unittest.TestCase):
+    def test_extra_ciphers_and_alert(self):
+        for hits in (45,61):
+            decoded=fixture(665,hits)
+            self.assertEqual(len(decoded["alerts_666"]),1)
+            self.assertTrue(any(row["value"]==hits+1 and row["counter"]=="dd"
+                                and row["expression_role"]=="double_double" and not row["path"]
+                                for row in decoded["milestone_evidence"]))
+
+    def test_exact_inverse(self):
+        from engine.numbers import numeric_relations
+        for n,operation,value in ((81,"SQUARE_ROOT",9),(125,"CUBE_ROOT",5),(233,"FIBONACCI_INDEX",13)):
+            self.assertIn(dict(input=n,operation=operation,output=value),numeric_relations(n))
