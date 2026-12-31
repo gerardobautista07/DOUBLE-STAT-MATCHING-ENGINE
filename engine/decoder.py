@@ -59,6 +59,7 @@ def decode_game(
         contextual_dates=contextual_dates,
     )
     pending = []
+    alerts = []
     for projection in projections:
         if projection.get("coverage_status") != "COUNT_RECONCILED":
             pending.append(
@@ -71,6 +72,8 @@ def decode_game(
             continue
         if not projection["applies"]:
             continue
+        if projection["current"]["games"] == 665 and projection["scope"] not in alerts:
+            alerts.append(projection["scope"])
         milestones.extend(scan_milestones(projection, catalog))
         last_dd = projection.get("last_dd_date")
         last_game = projection.get("last_game_date")
@@ -119,14 +122,7 @@ def decode_game(
             for k, v in catalog.items()
         },
         "numerical_bridges": numerical_bridges(milestones, temporal),
-        "alerts_666": [
-            m["scope"]
-            for m in milestones
-            if m["counter"] == "games"
-            and m["milestone"] == 666
-            and m["expression_role"] == "symbolic"
-            and not m["path"]
-        ],
+        "alerts_666": alerts,
         "ranked_links": ranked_links(milestones, temporal),
         "player_id": player_id,
         "game_date": game_date,

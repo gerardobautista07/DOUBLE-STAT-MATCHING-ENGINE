@@ -263,7 +263,8 @@ def analyze(p, day):
             highlights.append(line)
     return dict(highlights=highlights, player=p["player_name"], team=p["team"], opponent=p["opponent"],
                 location=p["location"], recent_rate=rate, sample=len(recent),
-                alerts=["Próximo partido 666 (incluye playoffs)"] if len(history)==665 else [],
+                alerts=[f"Próximo partido 666 ({key})" for key,item in stats.items()
+                        if item.get("next_game")==666 and p.get("coverage","COUNT_RECONCILED") in ("COUNT_RECONCILED","CERTIFIED")],
                 scenarios=scenarios, context=context, stats=stats, dates=dates, gematria=words)
 
 

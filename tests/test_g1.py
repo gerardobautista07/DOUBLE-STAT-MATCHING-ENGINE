@@ -77,3 +77,51 @@ class Sources(unittest.TestCase):
         info = payload(p)["provenance"]
         self.assertEqual(info["fields"]["team_city"], "NBA_TEAMS")
         self.assertEqual(info["player"]["source"], "display_name_heuristic")
+
+
+class Radar(unittest.TestCase):
+    def test_independent_alert(self):
+        from unittest.mock import patch
+        from data.decoder_adapter import build_projections
+
+        for phase in ("Regular Season", "Playoffs", "total"):
+            label = phase + " / carrera"
+            stats = dict(games=665, dd=17, next_game=666, next_dd=18, last_dd=None)
+            projections = build_projections(
+                dict(
+                    coverage="COUNT_RECONCILED",
+                    cutoff="2026-12-29",
+                    observed={label: stats},
+                )
+            )
+
+            def decode():
+                return decode_game(
+                    player_id="x",
+                    game_date="2026-12-31",
+                    context={},
+                    projections=projections,
+                )["alerts_666"]
+
+            with patch("engine.decoder.scan_milestones", return_value=[]):
+                self.assertEqual(decode()[0]["label"], label)
+                projections[0]["applies"] = False
+                self.assertFalse(decode())
+                projections[0].update(applies=True, coverage_status="PENDING")
+                self.assertFalse(decode())
+
+    def test_repeated_names_and_aliases(self):
+        from engine.convergence import ranked_links, numerical_bridges
+
+        r = dict(
+            expression="ABC",
+            value=46,
+            expression_role="team",
+            operation="EXACT_EQUALITY",
+            counter="dd",
+        )
+        self.assertFalse(ranked_links([r, dict(r, expression_role="arena")], []))
+        alias = dict(
+            r, expression_role="team_alias_0", expression="DEF", counter="games"
+        )
+        self.assertFalse(numerical_bridges([r, alias], []))

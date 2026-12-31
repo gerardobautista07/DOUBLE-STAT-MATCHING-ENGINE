@@ -103,6 +103,14 @@ def expression_chains(milestone_rows, temporal_rows):
     )
 
 
+def expression_family(role):
+    if role.startswith(("first_name","last_name","player_")):
+        return "player"
+    if role.startswith(("team_", "opponent_", "arena_")):
+        return role.split("_")[0]
+    return role
+
+
 def ranked_links(milestones, temporal):
     """Una entrada por valor. No inflar la fuerza con alias ni grupos solapados."""
     groups = {}
@@ -115,13 +123,9 @@ def ranked_links(milestones, temporal):
                 key, dict(value=key, roles=set(), direct=set(), references=[])
             )
             role = row["expression_role"]
-            family = (
-                role.split("_")[0]
-                if role.startswith(("team_", "opponent_", "player_", "arena_"))
-                else role
-            )
-            if family in ("first_name", "last_name", "first_name_dd", "last_name_dd"):
-                family = "player"
+            # An identical normalized expression cannot create a second family.
+            phrase = normalize_text(row["expression"])
+            family = group.setdefault("phrases", {}).setdefault(phrase,expression_family(role))
             direct = (
                 row["operation"] == "EXACT_EQUALITY"
                 if origin == "milestone"
@@ -140,6 +144,7 @@ def ranked_links(milestones, temporal):
     for group in groups.values():
         if "milestone" not in group["roles"] or len(group["roles"]) < 3:
             continue
+        group.pop("phrases")
         for k in ("roles", "direct"):
             group[k] = sorted(group[k])
         group["primary"] = bool(group.get("direct_dd") and "date" in group["direct"])
@@ -185,7 +190,7 @@ def numerical_bridges(milestone_rows, temporal_rows):
                 g["evidence"].append(item)
     result=[]
     for g in groups.values():
-        if len(g["expressions"])<2 or len(g["origins"])<2:
+        if len(g["expressions"])<2 or len(g["origins"])<2 or len({expression_family(r) for r in g["roles"]})<2:
             continue
         g["distinct_origins"]=len(g.pop("origins"))
         g["expressions"]=sorted(g["expressions"])
