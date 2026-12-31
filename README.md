@@ -2,7 +2,7 @@
 
 [H.0 y H.1 · Registro, resultados de Reid y López y fuentes](reports/H1.md)
 
-Tras preparar SQLite, la jornada operativa guarda los originales, las revisiones y los resultados en tablas separadas. El flujo de GitHub añade lotes en `reports/ledger`. Se evalúa el primer pronóstico. La hora Eastern impide congelar pronósticos una vez iniciado el partido.
+Tras preparar SQLite, la jornada operativa guarda los originales, las revisiones y los resultados en tablas separadas. El flujo de GitHub añade lotes en `reports/ledger`. En encuentros sin cambios se evalúa el primer pronóstico. Los reprogramados se evalúan aparte con la última revisión anterior al inicio efectivo verificado. El original queda para auditoría. Véase [H.0.1 · Reprogramaciones](reports/H0.1.md).
 
 ```bash
 python -m engine.universal --model models/2026-12-30 --ledger reports/ledger --freeze

@@ -1,4 +1,4 @@
-"""Append-only forecasts and results. Score only the first forecast per player-game."""
+"""Append-only forecasts and results. Isolate schedule changes from primary scores."""
 
 from datetime import datetime, datetime as Timestamp
 from zoneinfo import ZoneInfo
@@ -23,19 +23,97 @@ def pregame(now, cutoff, day, tip):
     )
 
 
+def latest_change(db, event):
+    return db.execute(
+        """SELECT state,day,detected,seq,previous_day FROM dd_schedule
+        WHERE event=? ORDER BY seq DESC LIMIT 1""",
+        (event,),
+    ).fetchone()
+
+
+def observe(db, event, day, state, source, now, reason=None):
+    """One immutable timeline per event, even for players absent from today's scan."""
+    original = db.execute(
+        "SELECT day FROM frozen_dd WHERE event=? ORDER BY created,rowid LIMIT 1",
+        (event,),
+    ).fetchone()
+    if not original:
+        return None
+    last = latest_change(db, event)
+    if last and last[0] == "CANCELLED":
+        return last
+    previous = last[1] if last else original[0]
+    if previous == day and state == (last[0] if last else "RESCHEDULED"):
+        return last
+    seq = last[3] + 1 if last else 1
+    db.execute(
+        "INSERT INTO dd_schedule VALUES(?,?,?,?,?,?,?,?,?)",
+        (
+            event,
+            seq,
+            original[0],
+            previous,
+            day,
+            state,
+            str(reason) if reason else None,
+            str(source),
+            now.isoformat(),
+        ),
+    )
+    return latest_change(db, event)
+
+
+def record_start(db, event, day, stamp, source, now):
+    """Accept observed starts only, never infer one from the fixture time."""
+    if not stamp:
+        return
+    instant = Timestamp.fromisoformat(stamp.replace("Z", "+00:00"))
+    if (
+        not instant.tzinfo
+        or instant > now
+        or instant.astimezone(EAST).date().isoformat() != day
+    ):
+        raise ValueError("Invalid actual start")
+    db.execute(
+        "INSERT OR IGNORE INTO dd_starts VALUES(?,?,?,?,?)",
+        (event, day, instant.isoformat(), source, now.isoformat()),
+    )
+
+
 def register(db, row):
     now = datetime.now(EAST)
     p = row["player"]
     game = p.get("next_game") or {}
-    if (
-        not game.get("game_id")
-        or not p["espn_player_id"]
-        or not pregame(now, p["cutoff"], game["game_date"], game.get("scheduled_at"))
-    ):
+    if not game.get("game_id") or not p["espn_player_id"]:
         return False
     schema(db)
+    last = latest_change(db, game["game_id"])
+    # A cached snapshot of the postponed fixture cannot reinstate it.
+    # A live STATUS_SCHEDULED summary can explicitly reopen the same day.
+    if last and last[0] == "POSTPONED" and last[4] == game["game_date"]:
+        return False
+    source = game.get("source") or "ESPN scoreboard"
+    reason = game.get("reason") or game.get("reschedule_reason")
+    if not pregame(now, p["cutoff"], game["game_date"], game.get("scheduled_at")):
+        # The move is audit evidence even when it is too late for a revision.
+        if not db.execute(
+            "SELECT 1 FROM dd_results WHERE event=?", (game["game_id"],)
+        ).fetchone():
+            observe(
+                db,
+                game["game_id"],
+                game["game_date"],
+                "RESCHEDULED",
+                source,
+                now,
+                reason,
+            )
+        return False
     record = dict(
         sports=row["sports"],
+        arena=game.get("arena"),
+        schedule_source=source,
+        schedule_reason=reason,
         tip=game.get("scheduled_at"),
         season=game.get("season_end"),
         competition=game.get("season_type"),
@@ -71,18 +149,41 @@ def insert_forecast(db, player, event, day, created, record):
     original = db.execute(
         "SELECT day,created,payload FROM frozen_dd WHERE player=? AND event=?", args[:2]
     ).fetchone()
+    instant = Timestamp.fromisoformat(created)
+    if original and instant < Timestamp.fromisoformat(original[1]):
+        raise ValueError("Out-of-order forecast")
+    if db.execute(
+        "SELECT 1 FROM dd_results WHERE event=? UNION ALL SELECT 1 FROM dd_starts WHERE event=?",
+        (event, event),
+    ).fetchone():
+        return False
+    change = observe(
+        db,
+        event,
+        day,
+        "RESCHEDULED",
+        record.get("schedule_source") or "forecast",
+        instant,
+        record.get("schedule_reason"),
+    )
+    if change and change[0] == "CANCELLED":
+        return False
     if original is None:
         db.execute("INSERT INTO frozen_dd VALUES (?,?,?,?,?)", args)
         return True
-    if original[0] != day or Timestamp.fromisoformat(created) < Timestamp.fromisoformat(
-        original[1]
-    ):
-        raise ValueError("Rescheduled event or out-of-order forecast")
     latest = db.execute(
-        "SELECT payload FROM dd_revisions WHERE player=? AND event=? ORDER BY created DESC LIMIT 1",
+        "SELECT day,created,payload FROM dd_revisions WHERE player=? AND event=? ORDER BY rowid DESC LIMIT 1",
         args[:2],
     ).fetchone()
-    if json.loads(latest[0] if latest else original[2]) != record:
+    prior = latest or original
+    if (
+        prior[0] != day
+        or json.loads(prior[2]) != record
+        or (
+            change
+            and Timestamp.fromisoformat(prior[1]) < Timestamp.fromisoformat(change[2])
+        )
+    ):
         db.execute("INSERT OR IGNORE INTO dd_revisions VALUES (?,?,?,?,?)", args)
     return False
 
@@ -91,46 +192,47 @@ def settle(db):
     """Snapshot both outcomes only for closed days and matching teams."""
     schema(db)
     now = datetime.now(EAST)
-    db.execute(
-        """INSERT INTO dd_results
-        SELECT f.player,f.event,f.day,?,'PLAYED',g.dd,s.dd,s.label_source
+    rows = db.execute(
+        """SELECT f.player,f.event,s.game_date,g.dd,s.dd,s.label_source
         FROM frozen_dd f JOIN sports_dd s ON s.event_id=f.event AND s.espn_player_id=f.player
         JOIN effective_player_games g USING(espn_player_id,event_id)
         LEFT JOIN dd_results r ON r.player=f.player AND r.event=f.event
         WHERE r.event IS NULL AND s.dd IS NOT NULL AND g.dd IS NOT NULL
-        AND s.game_date=f.day AND f.day<?
+        AND s.game_date<?
         AND s.team_id=json_extract(f.payload,'$.team')
         AND s.opponent_id=json_extract(f.payload,'$.opponent')
         AND s.location=coalesce(json_extract(f.payload,'$.location'),s.location)
         AND s.season_end=coalesce(json_extract(f.payload,'$.season'),s.season_end)
         AND s.season_type=coalesce(json_extract(f.payload,'$.competition'),s.season_type)""",
-        (now.isoformat(), now.date().isoformat()),
-    )
+        (now.date().isoformat(),),
+    ).fetchall()
+    for player, event, day, historical, sports, source in rows:
+        change = observe(db, event, day, "RESCHEDULED", source, now)
+        if not change or change[0] != "CANCELLED":
+            db.execute(
+                "INSERT INTO dd_results VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    player,
+                    event,
+                    day,
+                    now.isoformat(),
+                    "PLAYED",
+                    historical,
+                    sports,
+                    source,
+                ),
+            )
 
 
-def followup(db):
+def scores(outcomes):
     from sports_probability.calibration import metrics
 
-    schema(db)
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='sports_dd'").fetchone():
-        settle(db)
-    outcomes = []
-    for raw, label in db.execute("""SELECT f.payload,r.sports_dd FROM frozen_dd f
-            LEFT JOIN dd_results r USING(player,event)"""):
-        record = json.loads(raw)
-        outcomes.append((record["sports"]["probability"], label, record["grade"]))
     scored = [r for r in outcomes if None not in r[:2]]
     y = [r[1] for r in scored]
     return dict(
-        registered=len(outcomes),
         scored=len(y),
-        revisions=db.execute("SELECT count(*) FROM dd_revisions").fetchone()[0],
-        unresolved=len(outcomes)
-        - db.execute("SELECT count(*) FROM dd_results").fetchone()[0],
-        dnp=db.execute("SELECT count(*) FROM dd_results WHERE status='DNP'").fetchone()[
-            0
-        ],
         metrics=metrics(y, [r[0] for r in scored]) if len(set(y)) == 2 else None,
+        brier=sum((p - v) ** 2 for p, v, _ in scored) / len(y) if y else None,
         by_grade={
             str(g): dict(
                 n=sum(k == g for _, _, k in scored),
@@ -139,6 +241,86 @@ def followup(db):
             for g in set(r[2] for r in scored)
         },
     )
+
+
+def last_revision(db, player, event, day, detected, start):
+    # Compare instants, not ISO strings with potentially different UTC offsets.
+    candidates = db.execute(
+        """SELECT created,payload FROM dd_revisions
+        WHERE player=? AND event=? AND day=? ORDER BY rowid DESC""",
+        (player, event, day),
+    )
+    lower, upper = map(Timestamp.fromisoformat, (detected, start))
+    return max(
+        (
+            (Timestamp.fromisoformat(t), raw)
+            for t, raw in candidates
+            if lower <= Timestamp.fromisoformat(t) < upper
+        ),
+        key=lambda pair: pair[0],
+        default=None,
+    )
+
+
+def followup(db):
+    schema(db)
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='sports_dd'").fetchone():
+        settle(db)
+    main, separate, selections = [], [], []
+    registered = unresolved = dnp = cancelled = postponed = affected = 0
+    missing_start = missing_revision = 0
+    for player, event, raw, label, status, day, state, detected, start in db.execute("""
+        SELECT f.player,f.event,f.payload,r.sports_dd,r.status,r.day,c.state,c.detected,a.start
+        FROM frozen_dd f LEFT JOIN dd_results r USING(player,event)
+        LEFT JOIN dd_schedule c ON c.event=f.event AND c.seq=(
+            SELECT max(seq) FROM dd_schedule WHERE event=f.event)
+        LEFT JOIN dd_starts a ON a.event=f.event AND a.day=r.day
+        ORDER BY f.event,f.player"""):
+        registered += 1
+        if state == "CANCELLED":
+            cancelled += 1
+            continue
+        unresolved += status is None
+        dnp += status == "DNP"
+        postponed += state == "POSTPONED"
+        if state:
+            affected += 1
+            if status != "PLAYED":
+                continue
+            if not start:
+                missing_start += 1
+                continue
+            chosen = last_revision(db, player, event, day, detected, start)
+            if not chosen:
+                missing_revision += 1
+                continue
+            created, raw = chosen
+            selections.append(
+                dict(player=player, event=event, created=created.isoformat())
+            )
+        record = json.loads(raw)
+        (separate if state else main).append(
+            (record["sports"]["probability"], label, record["grade"])
+        )
+    return dict(
+        registered=registered,
+        unresolved=unresolved,
+        dnp=dnp,
+        cancelled=cancelled,
+        postponed=postponed,
+        revisions=db.execute("SELECT count(*) FROM dd_revisions").fetchone()[0],
+        rescheduled=dict(
+            registered=affected,
+            missing_start=missing_start,
+            missing_revision=missing_revision,
+            selected=selections,
+            **scores(separate),
+        ),
+        **scores(main),
+    )
+
+
+TABLES = ("frozen_dd", "dd_revisions", "dd_results", "dd_schedule", "dd_starts")
 
 
 def schema(db):
@@ -159,7 +341,18 @@ def schema(db):
         CHECK((status='PLAYED' AND historical_dd IS NOT NULL AND sports_dd IS NOT NULL
                AND historical_dd IN (0,1) AND sports_dd IN (0,1) AND historical_dd>=sports_dd)
            OR (status='DNP' AND historical_dd IS NULL AND sports_dd IS NULL)))""")
-    for table in ("frozen_dd", "dd_results", "dd_revisions"):
+    db.execute("CREATE INDEX IF NOT EXISTS frozen_event ON frozen_dd(event,created)")
+    db.execute("CREATE INDEX IF NOT EXISTS results_event ON dd_results(event)")
+    db.execute("""CREATE TABLE IF NOT EXISTS dd_schedule(
+        event TEXT NOT NULL, seq INTEGER NOT NULL, original_day TEXT NOT NULL,
+        previous_day TEXT, day TEXT, state TEXT NOT NULL, reason TEXT,
+        source TEXT NOT NULL, detected TEXT NOT NULL, PRIMARY KEY(event,seq),
+        CHECK(state IN ('RESCHEDULED','POSTPONED','CANCELLED')),
+        CHECK(state!='RESCHEDULED' OR day IS NOT NULL))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS dd_starts(
+        event TEXT PRIMARY KEY,day TEXT NOT NULL,start TEXT NOT NULL,
+        source TEXT NOT NULL,detected TEXT NOT NULL)""")
+    for table in TABLES:
         for action in ("UPDATE", "DELETE"):
             db.execute(
                 f"""CREATE TRIGGER IF NOT EXISTS protect_{table}_{action}
@@ -215,28 +408,124 @@ def refresh_tip(game, schedule):
     game.pop("scheduled_at", None)
 
 
+def inspect_summary(db, box, event, players, url, now):
+    """Accept schedule changes only for the same fixture, never on a missing response."""
+    from data.history_batch import event_context, timestamp_day
+
+    header = box["header"]
+    (game,) = header["competitions"]
+    if str(header["id"]) != event or str(game.get("id", event)) != event:
+        raise ValueError("Event mismatch")
+    teams = {
+        str((c.get("team") or {}).get("id") or c.get("id")) for c in game["competitors"]
+    }
+    if not any({p["team"], p["opponent"]} == teams for p in players.values()):
+        raise ValueError("Team mismatch")
+    status = (game.get("status") or header.get("status") or {}).get("type", {})
+    name = status.get("name")
+    reason = (
+        game.get("reason")
+        or (game.get("status") or {}).get("reason")
+        or status.get("reason")
+        or game.get("notes")
+        or header.get("notes")
+    )
+    if reason and not isinstance(reason, str):
+        reason = json.dumps(reason, ensure_ascii=False)
+    if name in (
+        "STATUS_CANCELED",
+        "STATUS_CANCELLED",
+        "STATUS_POSTPONED",
+        "STATUS_SCHEDULED",
+    ):
+        if db.execute("SELECT 1 FROM dd_results WHERE event=?", (event,)).fetchone():
+            return None
+        state = {
+            "STATUS_SCHEDULED": "RESCHEDULED",
+            "STATUS_POSTPONED": "POSTPONED",
+        }.get(name, "CANCELLED")
+        day = timestamp_day(game["date"]) if state == "RESCHEDULED" else None
+        observe(db, event, day, state, url, now, reason or status.get("detail"))
+        return None
+    ctx = event_context(header)
+    if not ctx:
+        raise ValueError("Excluded event")
+    day = ctx["game_date"]
+    if not any(
+        (not p.get("season") or p["season"] == ctx["season_end"])
+        and (not p.get("competition") or p["competition"] == ctx["season_type"])
+        and (not p.get("location") or ctx["sides"].get(p["location"]) == p["team"])
+        for p in players.values()
+    ):
+        raise ValueError("Fixture mismatch")
+    observe(db, event, day, "RESCHEDULED", url, now, reason)
+    return ctx
+
+
+def capture_start(db, box, event, day, url, now):
+    header = box["header"]
+    game = header["competitions"][0]
+    start = (
+        game.get("actualStartDate")
+        or header.get("actualStartDate")
+        or game.get("actualStartTime")
+        or header.get("actualStartTime")
+    )
+    if not start:
+        # Only a timestamp for the opening tip, never a later play or advertised time.
+        start = next(
+            (
+                p["wallclock"]
+                for p in box.get("plays") or []
+                if p.get("wallclock")
+                and p.get("period", {}).get("number") == 1
+                and p.get("clock", {}).get("displayValue") == "12:00"
+                and p.get("type", {}).get("text") == "Jump Ball"
+            ),
+            None,
+        )
+    if start:
+        record_start(db, event, day, start, url, now)
+
+
 def explicit_results(db, fetch):
     """Only a final ESPN box with an explicit team-matched appearance or DNP can fill a gap."""
-    from data.history_batch import event_context, parse_boxscore
+    from data.history_batch import parse_boxscore
     from sports_probability.boxscore_stats import extract_stats
     from engine.daily import BASE
 
     now = datetime.now(EAST)
+    schema(db)
     pending = {}
-    for aid, event, day, raw in db.execute(
-        """SELECT player,event,f.day,payload FROM frozen_dd f
-        LEFT JOIN dd_results r USING(player,event) WHERE r.status IS NULL AND f.day<?""",
-        (now.date().isoformat(),),
+    for aid, event, raw, settled in db.execute(
+        """SELECT f.player,f.event,f.payload,r.status FROM frozen_dd f
+        LEFT JOIN dd_results r USING(player,event)
+        LEFT JOIN dd_schedule c ON c.event=f.event AND c.seq=(
+            SELECT max(seq) FROM dd_schedule WHERE event=f.event)
+        LEFT JOIN dd_starts a ON a.event=f.event
+        WHERE (c.state IS NULL OR c.state!='CANCELLED') AND (
+          r.status IS NULL
+          OR (r.status='PLAYED' AND c.state='RESCHEDULED' AND a.event IS NULL))""",
     ):
-        pending.setdefault(event, {})[aid] = (day, json.loads(raw))
+        pending.setdefault(event, {})[aid] = (settled, json.loads(raw))
     errors = {}
     for event, players in pending.items():
         url = BASE + "/summary?event=" + event
         try:
             box = fetch(url)
-            ctx = event_context(box["header"])
-            if not ctx or ctx["event_id"] != event:
-                raise ValueError("Event mismatch")
+            ctx = inspect_summary(
+                db, box, event, {k: v[1] for k, v in players.items()}, url, now
+            )
+            if not ctx:
+                continue
+            day = ctx["game_date"]
+            if latest_change(db, event):
+                try:
+                    capture_start(db, box, event, day, url, now)
+                except (TypeError, ValueError, AttributeError) as exc:
+                    errors[event] = f"Start not verified: {exc}"
+            if all(v[0] for v in players.values()):
+                continue
             rows, dnp = parse_boxscore(box, ctx, set(players))
             triples = {
                 a: stats[:3] for a, _, *stats in extract_stats(box, ctx, set(players))
@@ -251,9 +540,10 @@ def explicit_results(db, fetch):
                         pid = str(item["athlete"]["id"])
                         if pid not in players:
                             continue
-                        day, p = players[pid]
+                        settled, p = players[pid]
                         if (
-                            day != ctx["game_date"]
+                            settled
+                            or (p.get("season") and p["season"] != ctx["season_end"])
                             or tid != p["team"]
                             or {tid, p["opponent"]} != set(ctx["sides"].values())
                             or (
@@ -293,7 +583,7 @@ def sync_ledger(db, folder, write=False):
 
     folder = Path(folder)
     schema(db)
-    tables = ("frozen_dd", "dd_revisions", "dd_results")
+    tables = TABLES
 
     def encode(table, values):
         return json.dumps([table, *values], ensure_ascii=False, separators=(",", ":"))
@@ -306,7 +596,7 @@ def sync_ledger(db, folder, write=False):
                     table, *values = json.loads(line)
                     if table not in tables:
                         raise ValueError("Unknown ledger table")
-                    if table != "dd_results":
+                    if table in ("frozen_dd", "dd_revisions"):
                         player, event, day, stamp, raw = values
                         if not pregame(
                             Timestamp.fromisoformat(stamp).astimezone(EAST),

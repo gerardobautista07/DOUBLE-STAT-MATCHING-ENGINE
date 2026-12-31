@@ -29,6 +29,9 @@ def scheduled_contexts(payload):
                        "opponent_id": str(rival["id"]),
                        "team": team.get("displayName"), "opponent": rival.get("displayName"),
                        "arena": game.get("venue", {}).get("fullName")}
+                reason = game.get("reason") or game["status"].get("reason") or game["status"]["type"].get("reason")
+                if reason:
+                    row["reschedule_reason"] = str(reason)
                 for role, source in (("team",team),("opponent",rival)):
                     for suffix, field in (("city","location"),("short","name"),("abbreviation","abbreviation")):
                         value=source.get(field)

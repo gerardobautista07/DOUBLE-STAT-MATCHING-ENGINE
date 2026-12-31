@@ -1,4 +1,7 @@
 import unittest
+from datetime import datetime
+from unittest.mock import patch
+from data.prospective import EAST
 import json
 import gzip
 from tempfile import TemporaryDirectory
@@ -81,6 +84,39 @@ class Universal(unittest.TestCase):
                 len(b["analysis"]["catalog"]["double_double"]["ciphers"]), 8
             )
             self.assertIsNone(b["sports"]["probability"])
+
+            # Generate twice through both real engines. Only the first fixture moves.
+            db.execute("""UPDATE dd_snapshot SET context=json_set(context,
+                '$.next_game.game_id','other') WHERE candidate_key='2'""")
+            with patch("data.prospective.datetime") as clock, patch(
+                "engine.universal.datetime", create=True
+            ) as live:
+                live.now.return_value = clock.now.return_value = datetime(
+                    2026, 12, 30, 12, tzinfo=EAST
+                )
+                model = Release("models/2026-12-30")
+                first = export(db, "2026-12-30", out, model, freeze=True)
+                self.assertEqual(first["new_frozen"], 2)
+                db.execute("""UPDATE dd_snapshot SET context=json_set(context,
+                    '$.next_game.game_date','2027-01-02','$.next_game.arena','New arena')
+                    WHERE candidate_key='1'""")
+                second = export(db, "2026-12-30", out, model, freeze=True)
+                self.assertEqual((second["roster"], second["evaluated"]), (2, 1))
+                self.assertEqual(second["prospective"]["rescheduled"]["registered"], 1)
+                self.assertEqual(second["prospective"]["revisions"], 1)
+                with gzip.open(Path(out) / "jugadores.jsonl.gz") as stream:
+                    moved, other = map(json.loads, stream)
+                revision = json.loads(
+                    db.execute("SELECT payload FROM dd_revisions").fetchone()[0]
+                )
+                self.assertEqual(revision["arena"], "New arena")
+                self.assertEqual(revision["sports"], moved["sports"])
+                self.assertEqual(revision["grade"], moved["grade"])
+                self.assertTrue(moved["sports"]["calibrated"])
+                self.assertIsNone(other["sports"]["probability"])
+                self.assertEqual(
+                    len(other["analysis"]["catalog"]["double_double"]["ciphers"]), 8
+                )
 
     def test_inventory_without_snapshot(self):
         from data.history_store import save_inventory

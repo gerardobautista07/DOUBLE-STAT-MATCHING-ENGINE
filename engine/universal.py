@@ -5,11 +5,12 @@ import csv
 import gzip
 import json
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from data.history_store import connect_history
 from data.decoder_adapter import build_projections
-from data.prospective import register, followup
+from data.prospective import register, followup, refresh_tip, EAST
 from engine.integrated import daily
 from engine.daily_scan import latest_snapshot
 
@@ -68,18 +69,26 @@ def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
     index = []
     new = 0
     schedule = {}
+    schedule_errors = {}
     with db, gzip.open(
         folder / "jugadores.jsonl.gz", "wt", encoding="utf8", compresslevel=3
     ) as f:
         for row in daily(db, snapshot, model, metadata):
-            index.append(detail(row))
             if freeze:
-                from data.prospective import refresh_tip, EAST
-                from datetime import datetime
-
                 game = row["player"].get("next_game")
                 if game and game["game_date"] == datetime.now(EAST).date().isoformat():
-                    refresh_tip(game, schedule)
+                    day = game["game_date"]
+                    try:
+                        refresh_tip(game, schedule)
+                    except (OSError, ValueError, TypeError, KeyError) as exc:
+                        # A missing live schedule cannot authorize a same-day freeze.
+                        schedule[day] = {}
+                        schedule_errors[day] = str(exc)
+                        game.pop("scheduled_at", None)
+                    if not game.get("scheduled_at"):
+                        row["warnings"].append("TIP_UNVERIFIED")
+            index.append(detail(row))
+            if freeze:
                 new += int(register(db, row))
             print(
                 json.dumps(
@@ -112,6 +121,7 @@ def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
         sports=Counter(r["estado"] for r in index),
         dates=Counter(r["fecha"] for r in index),
         new_frozen=new,
+        schedule_errors=schedule_errors,
         prospective=followup(db),
     )
     (folder / "resumen.json").write_text(json.dumps(summary, indent=2))
