@@ -1,12 +1,28 @@
 name: Jornada NBA
 on:
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Validar integración sin volver a descargar el histórico
+        type: boolean
+        default: false
   schedule:
     - cron: "17 15,22 * * *"
 permissions:
   contents: read
 jobs:
+  verificar:
+    if: inputs.verify_only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-sports.txt pytest
+      - run: python -m pytest -q tests/test_integrated.py tests/test_validation.py tests/test_universal.py
   carrera:
+    if: ${{ !inputs.verify_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -14,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pip install -r requirements-sports.txt pytest
       - run: python -m pytest tests -q
       - uses: actions/cache@v4
         with:
@@ -38,6 +54,12 @@ jobs:
           done
           python -m data.history_sync --archive-dir .career
       - run: python -m engine.daily_scan
+      - name: Informe DD y seguimiento prospectivo
+        run: |
+          python -m data.sports_inputs
+          python -m data.archive_context
+          python -m engine.universal --model models/2026-12-30 --restore reports/frozen-2026-12-31.jsonl --freeze
+          cat informes/universal/resumen.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: cobertura

@@ -129,6 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("--snapshot")
     parser.add_argument("--out", default="informes/universal")
     parser.add_argument("--model")
+    parser.add_argument("--restore")
     parser.add_argument("--freeze", action="store_true")
     args = parser.parse_args()
     model = None
@@ -137,6 +138,11 @@ if __name__ == "__main__":
 
         model = Release(args.model)
     with connect_history(args.db) as db:
+        if args.restore:
+            from data.prospective import restore
+
+            with open(args.restore) as ledger:
+                restore(db, ledger)
         snapshot = (
             args.snapshot
             or db.execute("SELECT max(snapshot) FROM dd_snapshot").fetchone()[0]

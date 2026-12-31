@@ -74,3 +74,14 @@ class Validation(unittest.TestCase):
         self.assertEqual(followup(db)["scored"], 1)
         row["player"]["next_game"]["game_id"] = "other"
         self.assertFalse(register(db, row))
+
+    def test_restored_ledger(self):
+        from data.prospective import restore
+
+        db = connect_history(":memory:")
+        self.addCleanup(db.close)
+        prepare(db)
+        for _ in range(2):
+            with open("reports/frozen-2026-12-31.jsonl") as f:
+                restore(db, f)
+        self.assertEqual(followup(db)["registered"], 180)

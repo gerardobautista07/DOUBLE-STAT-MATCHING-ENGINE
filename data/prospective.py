@@ -17,9 +17,7 @@ def register(db, row):
         or not p["cutoff"] < now.date().isoformat() < game["game_date"]
     ):
         return False
-    db.execute("""CREATE TABLE IF NOT EXISTS frozen_dd(
-        player TEXT,event TEXT,day TEXT,created TEXT,payload TEXT,
-        PRIMARY KEY(player,event))""")
+    schema(db)
     record = dict(
         sports=row["sports"],
         grade=row["grade"],
@@ -73,3 +71,36 @@ def followup(db):
             for g in set(r[2] for r in scored)
         },
     )
+
+
+def schema(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS frozen_dd(
+        player TEXT,event TEXT,day TEXT,created TEXT,payload TEXT,
+        PRIMARY KEY(player,event))""")
+
+
+def restore(db, stream):
+    """Restore the original dated ledger into a clean Actions cache."""
+    with db:
+        schema(db)
+        for line in stream:
+            row = json.loads(line)
+            stamp = datetime.fromisoformat(row["created"])
+            p = row["payload"]
+            if (
+                not stamp.tzinfo
+                or not p["cutoff"]
+                < stamp.astimezone(EAST).date().isoformat()
+                < row["day"]
+            ):
+                raise ValueError("Invalid archived timestamp")
+            db.execute(
+                "INSERT OR IGNORE INTO frozen_dd VALUES (?,?,?,?,?)",
+                (
+                    row["player"],
+                    row["event"],
+                    row["day"],
+                    row["created"],
+                    json.dumps(p, allow_nan=False),
+                ),
+            )
