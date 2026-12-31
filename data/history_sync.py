@@ -195,6 +195,19 @@ def verify_nba(db, pid, official, rows, teams, cutoff):
             and dd == r["dd"]
             and (gid.startswith("004") == (r["season_type"] == "PLAYOFFS")),
         )
+    # La ficha y el acta del mismo partido son una única verificación.
+    for r in db.execute(
+        """SELECT event_id,gid,dd,game_date FROM official_review
+        WHERE espn_player_id=? AND action!='EXCLUDE' AND game_date<=?""",
+        (pid, cutoff),
+    ):
+        event = by_day.get(r["game_date"])
+        if event is None or event["event_id"] != r["event_id"]:
+            continue
+        ok = r["dd"] == event["dd"]
+        if r["event_id"] in checks:
+            ok = ok and checks[r["event_id"]] == (r["gid"], True)
+        checks[r["event_id"]] = (r["gid"], ok)
     db.executemany(
         "INSERT OR REPLACE INTO nba_dd_check VALUES (?,?,?,?,?)",
         [(pid, event, gid, cutoff, int(ok)) for event, (gid, ok) in checks.items()],
@@ -220,6 +233,10 @@ def review(db, src, candidates):
              AND game_date<=? ORDER BY game_date""",
                 (pid, cutoff),
             )
+        )
+        db.execute(
+            "DELETE FROM season_coverage WHERE espn_player_id=? AND cutoff=?",
+            (pid, cutoff),
         )
         observed = Counter((r["season_end"], r["season_type"]) for r in rows)
         expected = {}
@@ -262,7 +279,22 @@ def review(db, src, candidates):
             else (0, 0)
         )
         start = c["first_year"]
+        proof = db.execute(
+            "SELECT * FROM archive_check WHERE pid=? AND cutoff<=? ORDER BY cutoff DESC LIMIT 1",
+            (pid, cutoff),
+        ).fetchone()
         debut = None
+        if (
+            proof
+            and rows
+            and c["identity_status"] == "VERIFIED"
+            and proof["debut"] == rows[0]["game_date"]
+            and c["birth_date"]
+            and c["birth_date"] < proof["debut"]
+            and start
+            and start <= rows[0]["season_end"]
+        ):
+            debut = proof["debut"]
         status = "PENDING"
         if mismatch or bad or issues or c["identity_status"] == "IDENTITY_CONFLICT":
             status = "DISCREPANCY"
@@ -278,17 +310,38 @@ def review(db, src, candidates):
                 status = "COUNT_RECONCILED"
                 if (
                     ok == len(rows)
+                    and (
+                        not proof
+                        or (
+                            debut
+                            and proof["archive_count"] == len(rows)
+                            and proof["cutoff"] == cutoff
+                        )
+                    )
                     and start >= 2004
                     and c["birth_date"] < rows[0]["game_date"]
                 ):
                     status = "CERTIFIED"
-                    debut = rows[0]["game_date"]
+                    if not proof:
+                        # Ficha NBA que abarca explícitamente todas las apariciones.
+                        debut = (
+                            min(
+                                datetime.strptime(g[0], "%b %d, %Y").date().isoformat()
+                                for g in official["games"]
+                                if g[3].startswith(("002", "004"))
+                            )
+                            if official.get("games")
+                            else None
+                        )
         audit = dict(
             mismatch=mismatch,
             partial=partial,
             issues=issues,
             nba_agree=ok,
             nba_conflict=bad,
+            debut_game=proof["debut_game"] if proof and debut else None,
+            archive_cutoff=proof["cutoff"] if proof else None,
+            changes=json.loads(proof["details"]) if proof else [],
             first_observed=rows[0]["game_date"] if rows else None,
         )
         db.execute(
@@ -360,7 +413,7 @@ def backfill(db, cutoff):
     return dict(index_errors=failures, events=reports)
 
 
-def sync(db, src, refresh=True):
+def sync(db, src, refresh=True, archive_dir=None):
     day = date.fromisoformat(src["day"])
     year = day.year + (day.month >= 10)
     if day > datetime.now(ET).date():
@@ -371,6 +424,12 @@ def sync(db, src, refresh=True):
         import_year(db, ids, y, day, year, refresh)
     review(db, src, candidates)
     repair = backfill(db, (day - timedelta(days=1)).isoformat())
+    if archive_dir:
+        from data.nba_archive import audit_files
+
+        repair["archive_sha256"] = audit_files(
+            db, (day - timedelta(days=1)).isoformat(), archive_dir
+        )
     review(db, src, candidates)
     return repair
 
@@ -392,7 +451,7 @@ def export(db, src, folder):
     appearances = db.execute(
         """SELECT count(*),count(distinct event_id),sum(dd),
             count(distinct espn_player_id),min(game_date),max(game_date)
-        FROM player_games WHERE game_date<=? AND espn_player_id IN
+        FROM effective_player_games WHERE game_date<=? AND espn_player_id IN
         (SELECT espn_player_id FROM active_inventory WHERE snapshot_date=?)""",
         (cutoff, snapshot),
     ).fetchone()
@@ -412,7 +471,7 @@ def export(db, src, folder):
         (cutoff, snapshot),
     ).fetchone()
     active = db.execute(
-        """SELECT count(distinct espn_player_id),count(*),sum(dd) FROM player_games
+        """SELECT count(distinct espn_player_id),count(*),sum(dd) FROM effective_player_games
         WHERE game_date<=? AND espn_player_id IN (SELECT espn_player_id FROM active_inventory
         WHERE snapshot_date=? AND nba_player_id IS NOT NULL)""",
         (cutoff, snapshot),
@@ -470,12 +529,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", type=Path, default=Path(".career/history.sqlite"))
     parser.add_argument("--out", type=Path, default=Path("informes"))
+    parser.add_argument(
+        "--archive-dir",
+        type=Path,
+        help="Directorio de Games.csv y PlayerStatistics.csv",
+    )
     args = parser.parse_args()
     args.db.parent.mkdir(exist_ok=True, parents=True)
     db = connect_history(args.db)
     try:
         src = capture(datetime.now(ET).date())
-        repair = sync(db, src)
+        repair = sync(db, src, archive_dir=args.archive_dir)
         print(export(db, src, args.out))
         (args.out / "reparacion.json").write_text(
             json.dumps(repair, ensure_ascii=False)

@@ -67,13 +67,32 @@ CREATE TABLE IF NOT EXISTS game_dd_reconciliation (
     FOREIGN KEY (espn_player_id,event_id) REFERENCES player_games (espn_player_id,event_id),
     CHECK (original_dd != corrected_dd)
 );
+CREATE TABLE IF NOT EXISTS official_review (
+    espn_player_id TEXT NOT NULL, nba_id INTEGER NOT NULL, gid TEXT NOT NULL,
+    game_date TEXT NOT NULL, season_end INTEGER NOT NULL, season_type TEXT NOT NULL,
+    team_id TEXT NOT NULL, opponent_id TEXT NOT NULL, location TEXT NOT NULL,
+    dd INTEGER CHECK(dd IN (0,1)), action TEXT NOT NULL CHECK(action IN ('ADD','EXCLUDE','MATCH','CORRECT')),
+    event_id TEXT NOT NULL, PRIMARY KEY(espn_player_id,gid), UNIQUE(espn_player_id,event_id),
+    CHECK(team_id!=opponent_id AND location IN ('HOME','AWAY')),
+    CHECK((dd IS NULL)=(action='EXCLUDE'))
+);
+CREATE TABLE IF NOT EXISTS archive_check(
+    pid TEXT, cutoff TEXT, debut TEXT, debut_game TEXT, archive_count INTEGER,
+    compared INTEGER, details TEXT, PRIMARY KEY(pid,cutoff));
+CREATE INDEX IF NOT EXISTS idx_player_day ON player_games(espn_player_id,game_date);
 CREATE VIEW IF NOT EXISTS effective_player_games AS
-SELECT g.espn_player_id,g.event_id,g.season_end,g.season_type,g.game_date,
-       g.game_timestamp,g.team_id,g.opponent_id,g.location,
-       COALESCE(r.corrected_dd,g.dd) AS dd,
-       COALESCE(r.evidence_source,g.source) AS source
+SELECT g.espn_player_id,g.event_id,g.season_end,g.season_type,COALESCE(a.game_date,g.game_date) AS game_date,
+       CASE WHEN a.game_date!=g.game_date THEN NULL ELSE g.game_timestamp END AS game_timestamp,g.team_id,g.opponent_id,g.location,
+       COALESCE(r.corrected_dd,a.dd,g.dd) AS dd,
+       COALESCE(r.evidence_source,CASE WHEN a.action='CORRECT' THEN 'NBA_BOXSCORE' ELSE g.source END) AS source
 FROM player_games g LEFT JOIN game_dd_reconciliation r
-ON r.espn_player_id=g.espn_player_id AND r.event_id=g.event_id;
+ON r.espn_player_id=g.espn_player_id AND r.event_id=g.event_id
+LEFT JOIN official_review a ON a.espn_player_id=g.espn_player_id AND a.event_id=g.event_id
+WHERE a.action IS NULL OR a.action!='EXCLUDE'
+UNION ALL
+SELECT espn_player_id,event_id,season_end,season_type,game_date,NULL,team_id,opponent_id,location,dd,'NBA_BOXSCORE'
+FROM official_review a WHERE action='ADD' AND NOT EXISTS
+(SELECT 1 FROM player_games g WHERE g.espn_player_id=a.espn_player_id AND g.game_date=a.game_date);
 CREATE INDEX IF NOT EXISTS idx_player_games_query ON player_games
     (espn_player_id, season_end, season_type, game_date, location, opponent_id);
 """
@@ -83,7 +102,9 @@ def connect_history(path):
     """Crea o abre la base indicada; el llamador decide dónde persistirla."""
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
-    connection.executescript(SCHEMA)
+    view=connection.execute("SELECT sql FROM sqlite_master WHERE type='view' AND name='effective_player_games'").fetchone()
+    migration="DROP VIEW effective_player_games;" if view and "COALESCE(a.game_date" not in view[0] else ""
+    connection.executescript("PRAGMA foreign_keys=ON; BEGIN;"+migration+SCHEMA+"COMMIT;")
     return connection
 
 

@@ -62,7 +62,7 @@ def query_dd(connection, espn_player_id, seasons, season_types, cutoff, *,
             if row is None or row["status"] != "COUNT_RECONCILED":
                 raise HistoryCoverageError(f"Cobertura no conciliada: {athlete} {year} {competition} al {cutoff}")
             actual = connection.execute(
-                """SELECT COUNT(*) FROM player_games WHERE espn_player_id=? AND season_end=?
+                """SELECT COUNT(*) FROM effective_player_games WHERE espn_player_id=? AND season_end=?
                    AND season_type=? AND game_date<=?""", (athlete, year, competition, cutoff)
             ).fetchone()[0]
             if actual != row["observed_games"] or actual != row["expected_games"]:
