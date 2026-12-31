@@ -1,5 +1,7 @@
 # DOUBLE-STAT-MATCHING-ENGINE
-Trabajar en main con autorización del usuario. Dos motores comparten SQLite.
+main es la única rama vigente de desarrollo y la fuente de verdad del proyecto.
+Conservar dev/espn-history-pilot solo como referencia histórica. No fusionarla ni eliminarla.
+Dos motores comparten SQLite.
 sports_probability estima DD de dos o más entre PTS, REB y AST ≥10. No mezclar
 con el indicador histórico de cinco categorías. engine explica relaciones
 exactas sin modificar probabilidades. Conservar IDs, corte Eastern, estados
@@ -11,3 +13,7 @@ El corte A–D se documenta en reports/AD.md. Usar requirements-sports.txt para
 incluir los tests ML. Preservar el orden entrenamiento, calibración, selección
 y evaluación. Las ejecuciones históricas no son validación prospectiva.
 E–G en reports/EG.md. Preservar el primer registro prospectivo y separar DNP de negativos.
+
+G.1 se documenta en reports/G1.md. Mantener la procedencia de NBA y ESPN.
+Distinguir los dos contadores, preservar pendientes y disparar 666 por GP
+aplicables conciliados. No congelar datos enriquecidos retrospectivamente.
