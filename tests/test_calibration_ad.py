@@ -78,3 +78,25 @@ class Calibration(unittest.TestCase):
         self.assertEqual([r[0].day for r in examples], [21])
         db.execute("DELETE FROM sports_game_stats WHERE event_id='19'")
         self.assertEqual(shared_dataset(db, "2026-12-30"), [])
+
+    def test_release_alignment(self):
+        from sports_probability.release import Release
+        from sports_probability.bulk_model_pilot import rolling_examples
+        from unittest.mock import Mock
+        import numpy as np
+
+        m = Release.__new__(Release)
+        m.meta = {"snapshot": "2026-12-21"}
+        m.winner = "xgboost_sigmoid"
+        m.predict = Mock(return_value=[0.31])
+        games = [
+            (date(2026, 12, i), "p", str(i), [10, 11, 1], 1, 1, 0) for i in range(1, 22)
+        ]
+        rows = [(e, str(d), *v, y, "test") for d, p, e, v, y, h, a in games[:-1]]
+        target = dict(location="HOME", season_type="REGULAR")
+        self.assertEqual(m(rows, target, date(2026, 12, 20))["probability"], 0.31)
+        np.testing.assert_allclose(
+            m.predict.call_args.args[0][0], rolling_examples(games)[0][1]
+        )
+        with self.assertRaises(ValueError):
+            m(rows, target, date(2026, 12, 19))

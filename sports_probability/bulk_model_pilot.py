@@ -62,6 +62,18 @@ def shared_dataset(db, snapshot):
     return rolling_examples(games)
 
 
+def rolling_features(history,baseline,home,playoffs):
+    if len(history)<20:
+        raise ValueError("Insufficient history")
+    a=np.array(history)
+    features=[baseline,home,playoffs]
+    for window in (5,10,20):
+        w=a[-window:]
+        features.extend(w.mean(axis=0))
+        features.extend(w.std(axis=0))
+    return features
+
+
 def rolling_examples(games):
     games.sort()
     histories = defaultdict(lambda:deque(maxlen=20))
@@ -75,13 +87,8 @@ def rolling_examples(games):
             n,k=totals[pid]
             if len(h)<20:
                 continue
-            a=np.array(h)
             baseline=(k+1)/(n+2)
-            features=[baseline,home,playoffs]
-            for window in (5,10,20):
-                w=a[-window:]
-                features.extend(w.mean(axis=0))
-                features.extend(w.std(axis=0))
+            features=rolling_features(h,baseline,home,playoffs)
             examples.append((day,features,dd,baseline))
         for _,pid,gid,v,dd,home,playoffs in batch:
             histories[pid].append(v+[dd])
