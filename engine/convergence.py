@@ -34,3 +34,36 @@ def group_convergences(milestone_rows, temporal_rows):
         result.append(group)
     return sorted(result, key=lambda g: (-int(g["cross_domain"]),
         -g["distinct_origins"], g["value"], g["expression"]))
+
+
+def expression_chains(milestone_rows, temporal_rows):
+    """Connect distinct values of one expression within one game scenario.
+
+    Count underlying origins conservatively; different ciphers or transforms
+    of one counter or interval do not constitute independent evidence.
+    """
+    groups = {}
+    for family, rows in (("milestone", milestone_rows), ("temporal", temporal_rows)):
+        for row in rows:
+            key = normalize_text(row["expression"])
+            group = groups.setdefault(key, {"expression": row["expression"],
+                "values": set(), "origins": set(), "families": set(), "evidence": []})
+            group["values"].add(row["value"])
+            group["families"].add(family)
+            origin = ((family, row["counter"]) if family == "milestone"
+                      else (family, row["start_date"], row["end_date"]))
+            group["origins"].add(origin)
+            item = {"family": family, **row}
+            if item not in group["evidence"]:
+                group["evidence"].append(item)
+    result = []
+    for group in groups.values():
+        if len(group["values"]) < 2 or len(group["origins"]) < 2:
+            continue
+        group["values"] = sorted(group["values"])
+        group["distinct_origins"] = len(group.pop("origins"))
+        group["families"] = sorted(group["families"])
+        group["cross_domain"] = len(group["families"]) > 1
+        result.append(group)
+    return sorted(result, key=lambda g: (-int(g["cross_domain"]),
+        -g["distinct_origins"], -len(g["values"]), g["expression"]))
