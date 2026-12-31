@@ -66,8 +66,12 @@ def boxes(year, refresh):
     return path
 
 
-def archive(players, day, year, refresh=True):
-    paths = [boxes(y, refresh and y == year) for y in range(2004, year + 1)]
+def archive(players, day, year, refresh=True, *, sources=None, issues=None):
+    paths = (
+        sources
+        if sources is not None
+        else [boxes(y, refresh and y == year) for y in range(2004, year + 1)]
+    )
     histories = defaultdict(list)
     last = ""
     for path in paths:
@@ -93,6 +97,12 @@ def archive(players, day, year, refresh=True):
                     "blocks",
                 )
             ]
+            extra = {
+                key: names.index(key)
+                for key in ("game_date_time", "team_id", "opponent_team_id")
+                if key in names
+            }
+            minutes = names.index("minutes") if "minutes" in names else None
             for row in reader:
                 gid, y, kind, dt, pid, team, rival, loc, dnp, *stats = (
                     row[i] for i in indices
@@ -102,12 +112,26 @@ def archive(players, day, year, refresh=True):
                 last = max(last, dt)
                 if pid not in players or dnp.lower() != "false" or not any(stats):
                     continue
+                if minutes is not None and not row[minutes].strip():
+                    continue
                 team = {"NJ": "BKN", "SEA": "OKC"}.get(team, team)
                 rival = {"NJ": "BKN", "SEA": "OKC"}.get(rival, rival)
                 if (
                     code({"abbreviation": team}) not in TEAMS
                     or code({"abbreviation": rival}) not in TEAMS
                 ):
+                    continue
+                try:
+                    values = [int(v) for v in stats]
+                    if (
+                        min(values) < 0
+                        or loc.upper() not in ("HOME", "AWAY")
+                        or team == rival
+                    ):
+                        raise ValueError("Contexto inválido")
+                except ValueError:
+                    if issues is not None:
+                        issues.append((pid, gid, "Datos incompletos o inválidos"))
                     continue
                 histories[pid].append(
                     dict(
@@ -118,7 +142,8 @@ def archive(players, day, year, refresh=True):
                         team=code({"abbreviation": team}),
                         opponent=code({"abbreviation": rival}),
                         location=loc.upper(),
-                        dd=int(sum(float(v or 0) >= 10 for v in stats) >= 2),
+                        dd=int(sum(v >= 10 for v in values) >= 2),
+                        **{key: row[i] for key, i in extra.items()},
                     )
                 )
     return histories, last

@@ -119,7 +119,9 @@ def parse_boxscore(payload, expected, active_ids):
             values = row.get("stats")
             if not isinstance(values, list) or len(values) != len(labels):
                 raise ValueError(f"Fila incompleta para activo {aid}.")
-            counts = [str(values[labels.index(k)]).strip() for k in ("PTS", "REB", "AST")]
+            if "MIN" in labels and values[labels.index("MIN")] in (None, "", "--"):
+                continue
+            counts = [str(values[labels.index(k)]).strip() for k in ("PTS","REB","AST","STL","BLK") if k in labels]
             if any(not n.isascii() or not n.isdecimal() for n in counts):
                 raise ValueError(f"Datos DD inválidos para activo {aid}.")
             records.append({k: expected[k] for k in keys if k != "sides"} |

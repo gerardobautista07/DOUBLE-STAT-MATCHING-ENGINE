@@ -139,7 +139,7 @@ def parse_index(payload, year, cutoff):
                 values = entry.get("stats")
                 if not opponent or location is None or not isinstance(values,list) or len(values)!=len(labels):
                     raise ValueError("Contexto o estadística incompleta.")
-                counts = [str(values[labels.index(k)]).strip() for k in ("PTS","REB","AST")]
+                counts = [str(values[labels.index(k)]).strip() for k in ("PTS","REB","AST","STL","BLK") if k in labels]
                 if any(not n.isascii() or not n.isdecimal() for n in counts):
                     raise ValueError("Estadística DD inválida.")
                 result[event] = {"event_id":event,"game_date":day,"season_type":kind,
@@ -296,7 +296,11 @@ def hydrate_pending_events(db, year, cutoff, fetch, limit, since=None, before_se
                     if conflicts:
                         report["conflicts"].append({"espn_player_id":aid,"fields":conflicts,"source":"GAMELOG"})
                         continue
-                persist_observations(db,[row],cutoff)
+                try:
+                    persist_observations(db,[row],cutoff)
+                except ValueError as exc:
+                    report["conflicts"].append({"espn_player_id":aid,"fields":[str(exc)],"source":"COVERAGE"})
+                    continue
                 report["inserted"]+=1
             report["status"]="REVIEW" if report["conflicts"] else "OBSERVED"
             report["active_participants"]=len(rows)
