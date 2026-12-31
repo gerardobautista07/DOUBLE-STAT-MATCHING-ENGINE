@@ -47,3 +47,28 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(direct_dd_matches(p,{"DD":"DOUBLE DOUBLE"}),[
             {"operation":"EXACT_EQUALITY","value":118,"expression_role":"DD",
              "expression":"DOUBLE DOUBLE","cipher":"Ordinal","condition":"PLAYS_DD"}])
+
+    def test_sunday_scenario(self):
+        context = dict(self.context, game_date="2027-01-03")
+        result = {
+            "cutoff": "2027-01-02",
+            "coverage_status": "COUNT_RECONCILED",
+            "games": 665,
+            "dd": 117,
+            "scope": {
+                "seasons": [2027], "season_types": ["REGULAR"],
+                "team_id": None, "opponent_id": None, "location": None,
+                "weekday": "Sunday", "month": None,
+                "end_date": "2027-01-02", "start_date": None,
+            },
+            "last_dd_date": "2026-12-23",
+            "last_game_date": "2026-12-23",
+        }
+        projection = project_query(result, context)
+        self.assertTrue(projection["applies"])
+        self.assertEqual(projection["outcomes"]["PLAYS_DD"],
+                         {"games": 666, "dd": 118})
+        self.assertEqual(projection["outcomes"]["PLAYS_NO_DD"],
+                         {"games": 666, "dd": 117})
+        self.assertEqual(projection["outcomes"]["DNP"],
+                         {"games": 665, "dd": 117})
