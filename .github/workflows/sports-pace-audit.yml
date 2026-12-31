@@ -1,0 +1,31 @@
+name: Sports Pace Archive Audit
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths: ['.github/workflows/sports-pace-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bulk-history-stage
+          run-id: 52906743561
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: |
+          mkdir -p output
+          python -m sports_probability.pace_archive input/bulk-history.sqlite output/pace.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pace-archive-audit
+          path: output/
