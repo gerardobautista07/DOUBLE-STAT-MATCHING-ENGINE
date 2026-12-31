@@ -1,6 +1,8 @@
 """Enrich existing DD observations without changing historical records."""
 import argparse
 import json
+from datetime import date
+from sports_probability.retrospective import verify_prefix
 from pathlib import Path
 
 from data.history_batch import CachedESPN, event_context, parse_boxscore
@@ -16,12 +18,27 @@ def backfill(db, fetch, *, cutoff, limit=20):
     db.execute("""CREATE TABLE IF NOT EXISTS sports_backfill_audit (
         event_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL,
         report_json TEXT NOT NULL)""")
+    db.execute("CREATE TEMP TABLE IF NOT EXISTS sports_priority (event_id TEXT PRIMARY KEY, weight INTEGER NOT NULL)")
+    db.execute("DELETE FROM sports_priority")
+    targets = db.execute("""SELECT espn_player_id,season_end,season_type,game_date
+        FROM effective_player_games WHERE game_date<=?""",(cutoff,)).fetchall()
+    for aid,year,kind,day in targets:
+        evidence = verify_prefix(db,aid=aid,year=year,kind=kind,target_date=date.fromisoformat(day))
+        if evidence["status"]!="RETROSPECTIVE_PREFIX_MATCHED" or evidence["games"]<20:
+            continue
+        db.execute("""INSERT INTO sports_priority
+            SELECT event_id,1 FROM (
+                SELECT event_id FROM player_games WHERE espn_player_id=? AND season_end=?
+                AND season_type=? AND game_date<? ORDER BY game_date DESC,event_id DESC LIMIT 20
+            ) WHERE 1
+            ON CONFLICT(event_id) DO UPDATE SET weight=weight+1""",(aid,year,kind,day))
     queue = db.execute("""SELECT g.event_id FROM player_games g
         LEFT JOIN sports_game_stats s USING (espn_player_id,event_id)
         LEFT JOIN sports_backfill_audit a ON a.event_id=g.event_id
+        LEFT JOIN sports_priority p ON p.event_id=g.event_id
         WHERE s.event_id IS NULL AND g.game_date<=?
         GROUP BY g.event_id
-        ORDER BY COALESCE(MAX(a.attempts),0), MIN(g.game_date), g.event_id
+        ORDER BY COALESCE(MAX(a.attempts),0), COALESCE(MAX(p.weight),0) DESC, MIN(g.game_date), g.event_id
         LIMIT ?""", (cutoff,limit)).fetchall()
     reports = []
     for (event,) in queue:
