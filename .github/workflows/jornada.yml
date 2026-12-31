@@ -28,6 +28,9 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,33 +42,35 @@ jobs:
         with:
           path: .career/box
           key: hoopr-box-v1
-      - uses: actions/cache@v4
-        with:
-          path: .career/history.sqlite
-          key: dd-sqlite-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: dd-sqlite-v1-
-      - uses: actions/cache@v4
-        with:
-          path: .career/nba
-          key: nba-acts-v1-${{ github.run_id }}
-          restore-keys: nba-acts-v1-
-      - name: Sincronizar y contrastar con actas NBA
+      - name: Restaurar SQLite sin depender de Actions Cache
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p .career
-          for file in Games.csv PlayerStatistics.csv; do
-            curl --fail --location --retry 2 --silent --show-error "https://api.kaggle.com/v1/datasets/download/eoinamoore/historical-nba-data-and-player-box-scores/$file" -o ".career/$file"
-          done
-          python -m data.history_sync --archive-dir .career
+          if test -f recovery/latest.json; then
+            digest=$(jq -er .sha256 recovery/latest.json)
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+            mkdir -p .career/restore
+            cp recovery/latest.json .career/restore/history.json
+            gh release download dd-history -p "$digest.xz" -O .career/restore/history.sqlite.xz
+            python -m data.checkpoint restore .career/restore
+          else
+            python -m data.checkpoint restore recovery
+          fi
+      - name: Capturar ESPN y sincronizar históricos hoopR
+        run: |
+          python -m data.history_sync 2>sync.err || { tail -20 sync.err; echo "::error::$(tail -1 sync.err)"; exit 1; }
       - run: python -m engine.daily_scan
       - name: Informe DD y seguimiento prospectivo
         run: |
           python -m data.sports_inputs
-          python -m data.archive_context
+          python -m data.cdn_contrast
           python -m engine.universal --model models/2026-12-30 --ledger reports/ledger --freeze
+          python -m data.operation_report
           cat informes/universal/resumen.json >> "$GITHUB_STEP_SUMMARY"
       - name: Conservar registros nuevos en main
         run: |
-          git add -- reports/ledger
+          git add -- reports/ledger reports/operation
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -102,3 +107,18 @@ jobs:
           path: |
             jornada.json
             jornada.md
+
+      - name: Verificar y conservar copia SQLite recuperable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m data.checkpoint pack .career/save
+          digest=$(jq -er .sha256 .career/save/history.json)
+          mv .career/save/history.sqlite.xz ".career/save/$digest.xz"
+          gh release view dd-history >/dev/null || gh release create dd-history --target "$GITHUB_SHA" --latest=false --title "Historial SQLite DD" --notes "Copias operativas. El manifiesto de main identifica la versión vigente."
+          gh release upload dd-history ".career/save/$digest.xz"
+          cp .career/save/history.json recovery/latest.json
+          git add recovery/latest.json
+          git commit -m "DD: identificar copia SQLite verificada de la jornada $GITHUB_RUN_ID"
+          git pull --rebase origin main
+          git push origin HEAD:main
