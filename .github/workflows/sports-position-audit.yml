@@ -1,0 +1,31 @@
+name: Sports Position Audit
+on:
+  push:
+    branches: [dev/espn-history-pilot]
+    paths: ['.github/workflows/sports-position-audit.yml', 'sports_probability/position_archive_audit.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bulk-history-stage
+          run-id: 52906743561
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+      - run: |
+          mkdir -p output
+          python -m sports_probability.position_archive_audit input/bulk-history.sqlite output/position-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: position-audit
+          path: output/
