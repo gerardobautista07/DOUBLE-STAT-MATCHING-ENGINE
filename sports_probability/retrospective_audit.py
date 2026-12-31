@@ -10,6 +10,9 @@ from sports_probability.retrospective import verify_prefix
 
 def audit(db, start, end):
     counts = Counter()
+    ready = 0
+    missing = 0
+    has_stats = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sports_game_stats'").fetchone()
     targets = db.execute("""SELECT espn_player_id,season_end,season_type,game_date
         FROM effective_player_games WHERE game_date BETWEEN ? AND ?""",
         (str(start),str(end))).fetchall()
@@ -19,7 +22,19 @@ def audit(db, start, end):
         if status=="RETROSPECTIVE_PREFIX_MATCHED":
             status = "MATCHED_20_PLUS" if result["games"]>=20 else "MATCHED_UNDER_20"
         counts[status]+=1
-    return {"targets":len(targets),"counts":dict(counts),"point_in_time_verified":False}
+        if status == "MATCHED_20_PLUS":
+            if has_stats:
+                n = db.execute("""SELECT COUNT(*) FROM (
+                    SELECT event_id FROM effective_player_games
+                    WHERE espn_player_id=? AND season_end=? AND season_type=? AND game_date<?
+                    ORDER BY game_date DESC,event_id DESC LIMIT 20
+                ) g JOIN sports_game_stats s ON s.event_id=g.event_id AND s.espn_player_id=?""",
+                (aid,year,kind,day,aid)).fetchone()[0]
+            else:
+                n = 0
+            ready += int(n == 20)
+            missing += 20-n
+    return {"targets":len(targets),"counts":dict(counts),"complete_recent_sports_windows":ready,"missing_window_slots":missing,"point_in_time_verified":False}
 
 
 def main():
