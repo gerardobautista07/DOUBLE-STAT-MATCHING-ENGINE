@@ -230,3 +230,77 @@ actual se vuelve a descargar en cada ejecución.
 - El modelo explora coincidencias. No estima la probabilidad de las ramas
   ni ha demostrado una ventaja predictiva. Una lista hits vacía indica que
   ningún hito superó los filtros.
+
+## Base histórica de referencia
+
+Desde la integración SQLite, el flujo Jornada NBA sincroniza primero las 30
+plantillas y usa la misma base para los dos informes. El modo independiente
+de ESPN sigue disponible para diagnóstico. Para reproducir el flujo local:
+
+```sh
+python -m pip install -r requirements.txt pytest
+python -m data.history_sync
+python -m engine.daily --sqlite
+python -m engine.outlook
+python -m unittest discover -s tests
+python -m pytest -q
+```
+
+La sincronización escribe `.career/history.sqlite` e `informes/`. Se pueden cambiar
+con --db y --out. Los dos comandos de jornada esperan la ruta predeterminada.
+La caché de Actions puede caducar. Si se pierde, la primera ejecución volverá
+a construir la base. Se conservan los CSV por temporada cerrada y un registro
+de importación por jugador y año. Una aparición nueva invalida los cortes
+afectados. Ante una corrección de origen, revisa dd_issue y el acta antes de
+reprocesar. No se sobrescriben partidos conflictivos. La réplica de un mismo
+corte vuelve a comprobar referencias y faltantes sin descargar el archivo anual.
+
+### Consulta central
+
+```python
+from data.history_store import connect_history
+from engine.scenarios import historical_dd
+
+db = connect_history(".career/history.sqlite")
+try:
+    snapshot = db.execute("SELECT max(snapshot) FROM dd_snapshot").fetchone()[0]
+    result = historical_dd(db, "NBA:203999", snapshot, evidence=True)
+    print(result["coverage"], result["observed"], result["certified"])
+finally:
+    db.close()
+```
+
+La fecha identifica la captura de plantilla. Se consideran partidos hasta el
+día anterior en Nueva York. Para los candidatos sin ID NBA usa ESPN:<id>.
+Los contadores se consultan en observed. total combina liga regular y playoffs,
+con desgloses separados por fase, rival, sede, equipo, conferencia y día.
+Los grupos se solapan. Cada grupo admite fecha del último DD, partidos, DD
+y, cuando corresponde, hitos +1 condicionados a participar. Las fechas futuras
+y las ramas hipotéticas nunca se insertan en player_games. evidence activa los
+cifrados y las referencias fijas del piloto en los estados aptos. La conjunción
+de señales sigue siendo exploratoria. Para consultar una intersección de fases
+y temporadas explícitas se conserva data.history_queries.query_dd.
+
+### Cómo interpretar la cobertura
+
+- CERTIFIED exige identificación cruzada, coincidencia del primer año NBA,
+  recuentos de las fases observadas conciliados y contraste individual de
+  **todas** las apariciones con la ficha NBA por fecha, sede, rival, fase y DD.
+  Es la certificación interna del motor. Solo aquí se establece debut_date.
+- COUNT_RECONCILED significa que coinciden los conteos publicados para los
+  bloques recuperados. No demuestra que se haya observado cada partido.
+  El campo certified permanece nulo y el debut no se usa como evidencia.
+- PARTIAL indica referencias insuficientes o inicio de carrera sin confirmar.
+  DISCREPANCY identifica un conflicto. PENDING conserva candidatos sin registros.
+  No se generan señales ni hitos para estos tres estados en historical_dd.
+  Un campo nulo no significa cero. La columna observed_games de SQLite mide
+  filas recuperadas y no sustituye a expected_games.
+- Las cifras son observaciones disponibles al ejecutar la captura. Las
+  plantillas y los totales externos cambian durante el día. Un conteo publicado
+  que ya incluya hoy puede dejar una fase en discrepancia hasta el siguiente
+  corte. Las fichas NBA ofrecen solo los encuentros recientes. La ausencia de
+  ambos proveedores para una temporada entera no demuestra inactividad.
+
+[Informe agregado del 30 de diciembre de 2026](reports/cobertura-2026-12-30.json).
+Los conteos por jugador y el historial binario no se versionan. Los informes
+actualizados se generan como artefactos de Actions.
