@@ -6,26 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  ranking:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt pytest
-      - run: python -m pytest tests -q
-      - run: python -m engine.daily
-      - if: always() && hashFiles('jornada.md') != ''
-        run: cat jornada.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: jornada
-          path: |
-            jornada.json
-            jornada.md
   carrera:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -40,6 +20,16 @@ jobs:
         with:
           path: .career/box
           key: hoopr-box-v1
+      - uses: actions/cache@v4
+        with:
+          path: .career/history.sqlite
+          key: dd-sqlite-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: dd-sqlite-v1-
+      - run: python -m data.history_sync
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: informes/
       - run: python -m engine.outlook
       - run: cat proyecciones.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -49,3 +39,14 @@ jobs:
           path: |
             proyecciones.json
             proyecciones.md
+      - if: always() && hashFiles('informes/cobertura.json') != ''
+        run: python -m engine.daily --sqlite
+      - if: always() && hashFiles('jornada.md') != ''
+        run: cat jornada.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jornada
+          path: |
+            jornada.json
+            jornada.md

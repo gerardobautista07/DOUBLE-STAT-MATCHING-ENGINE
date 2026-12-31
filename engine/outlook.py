@@ -3,7 +3,6 @@
 import csv
 import json
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
 from pathlib import Path
 
@@ -244,6 +243,7 @@ def project(player, rows):
                 prior=assumptions,
                 alerts=result["alerts"],
                 recent=[sum(g["dd"] for g in recent), len(recent)],
+                coverage=player.get("coverage", "UNVERIFIED"),
                 career=result["stats"]["total / carrera"],
                 regular=result["stats"][REG + " / carrera"],
                 season_stats=result["stats"]["total / temporada"],
@@ -271,9 +271,9 @@ def validate(rows, expected):
     for g in rows:
         counts[f'{int(g["season"][:4])+1}-{g["season_type"]}'] += 1
     return {
-        k: [counts[k], expected.get(k, 0)]
+        k: [counts[k], expected.get(k)]
         for k in sorted(set(counts) | set(expected))
-        if counts[k] != expected.get(k, 0)
+        if counts[k] != expected.get(k)
     }
 
 
@@ -284,7 +284,7 @@ def evaluate(players, histories, checks, stamp, last):
         rows = histories.get(pid, [])
         reason = None
         if not rows:
-            reason = "Sin partidos registrados"
+            reason = player.get("coverage", "Sin partidos registrados")
         elif not checks.get(pid):
             reason = "Sin totales ESPN"
         else:
@@ -346,6 +346,7 @@ def report(d):
         "# Proyecciones de doble doble",
         "",
         f"Corte de resultados hasta {d['last']} · ESPN y hoopR · {len(d['excluded'])} excluidos.",
+        "Incluye conteos reconciliados y carreras certificadas. Consulta coverage en el JSON.",
         "Orden por familias, puntos y frecuencia reciente. PJ = próximo partido jugado.",
         "Cada fila presupone participación en el partido objetivo. Los partidos previos son hipótesis.",
         "Se muestran los diez primeros por día y supuesto común. Las ramas mixtas están en el JSON.",
@@ -365,7 +366,7 @@ def report(d):
                 "",
                 f"## {dt} · {prior}",
                 "",
-                "|Jugador|Partido|DD/PJ carrera antes del partido|Hito DD|Familias · puntos|Conexiones|",
+                "|Jugador|Partido|DD/PJ observados antes del partido|Hito DD|Familias · puntos|Conexiones|",
                 "|---|---|---|---|---|---|",
             ]
         )
@@ -384,7 +385,12 @@ def report(d):
     return "\n".join(lines) + "\n"
 
 
-def run(days=4):
+def run(days=4, db_path=".career/history.sqlite"):
+    from data.history_queries import historical_input
+    from data.history_store import connect_history
+    from data.history_sync import sync
+    from data.history_sources import capture
+
     stamp = datetime.now(ET)
     day = stamp.date()
     players = []
@@ -404,27 +410,63 @@ def run(days=4):
             )
     if not players:
         return evaluate([], {}, {}, stamp, "sin jornada")
-    year = max(f["year"] for p in players for f in p["fixtures"])
-    ids = {p["id"] for p in players}
-    histories, last = archive(ids, day, year)
-    if last < (day - timedelta(days=1)).isoformat():
-        yesterday = day - timedelta(days=1)
-        if any(
-            e["season"]["type"] in (2, 3) and e["status"]["type"]["completed"]
-            for e in get(f"{BASE}/scoreboard?dates={yesterday:%Y%m%d}")["events"]
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    db = connect_history(db_path)
+    snapshot = day.isoformat()
+    histories, checks = {}, {}
+    try:
+        if (
+            not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='dd_snapshot'"
+            ).fetchone()
+            or not db.execute(
+                "SELECT 1 FROM dd_snapshot WHERE snapshot=?", (snapshot,)
+            ).fetchone()
         ):
-            raise ValueError(f"Archivo desactualizado, último partido {last}")
-    checks = {}
-
-    def verify(pid):
-        try:
-            checks[pid] = totals(pid)
-            histories[pid] = reconcile(pid, histories[pid], checks[pid], day)
-        except ERRORS:
-            checks[pid] = {}
-
-    with ThreadPoolExecutor(6) as pool:
-        list(pool.map(verify, ids))
+            sync(db, capture(day))
+        cutoff = (day - timedelta(days=1)).isoformat()
+        last = db.execute(
+            "SELECT MAX(game_date) FROM player_games WHERE game_date<=?", (cutoff,)
+        ).fetchone()[0]
+        if not last or (
+            last < cutoff
+            and any(
+                e["season"]["type"] in (2, 3) and e["status"]["type"]["completed"]
+                for e in get(f"{BASE}/scoreboard?dates={cutoff.replace('-','')}")[
+                    "events"
+                ]
+            )
+        ):
+            raise ValueError(f"Historial desactualizado al {cutoff}")
+        keys = dict(
+            db.execute(
+                "SELECT espn_player_id,candidate_key FROM active_inventory WHERE snapshot_date=?",
+                (snapshot,),
+            )
+        )
+        for player in players:
+            pid = player["id"]
+            if pid not in keys:
+                continue
+            context = historical_input(db, keys[pid], snapshot)
+            player["coverage"] = context["coverage"]
+            player["debut_date"] = context["debut_date"]
+            player["full_name"] = context["full_name"]
+            if (
+                context["coverage"] not in ("CERTIFIED", "COUNT_RECONCILED")
+                or context["team"] != player["fixtures"][0]["team"]
+            ):
+                continue
+            histories[pid] = context["game_history"]
+            checks[pid] = {
+                f"{y}-{REG if kind=='REGULAR' else PLAY}": target
+                for y, kind, target in db.execute(
+                    "SELECT season_end,season_type,expected_games FROM season_coverage WHERE espn_player_id=? AND cutoff=? AND status='COUNT_RECONCILED'",
+                    (pid, cutoff),
+                )
+            }
+    finally:
+        db.close()
     return evaluate(players, histories, checks, stamp, last)
 
 

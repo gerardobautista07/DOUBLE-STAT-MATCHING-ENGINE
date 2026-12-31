@@ -33,7 +33,7 @@ def get(url):
         return response.json()
 
 
-def collect(day):
+def collect(day, db=None):
     stamp = datetime.now(ET)
     if day != stamp.date():
         raise ValueError("Las plantillas actuales solo permiten analizar hoy")
@@ -63,6 +63,20 @@ def collect(day):
                         state=status["name"], start=event["date"]))
             except (requests.RequestException, KeyError, ValueError) as exc:
                 errors.append([side["id"], str(exc)])
+    if db is not None:
+        from data.history_queries import historical_input
+        keys=dict(db.execute("SELECT espn_player_id,candidate_key FROM active_inventory WHERE snapshot_date=?",(day.isoformat(),)))
+        for p in players:
+            if "Out" in p["injury"] or p["id"] not in keys:
+                continue
+            context=historical_input(db,keys[p["id"]],day.isoformat())
+            label=f"{p['year']-1}-{p['year']%100:02}"
+            valid=db.execute("""SELECT status FROM season_coverage WHERE espn_player_id=? AND season_end=? AND cutoff=?""",
+                (p["id"],p["year"],context["cutoff"])).fetchall()
+            if context["identity_status"]=="VERIFIED" and valid and all(r[0]=="COUNT_RECONCILED" for r in valid):
+                p["season_rows"]=[r for r in context["game_history"] if r["season"]==label]
+        return dict(date=day.isoformat(),captured=stamp.isoformat(),games=games,players=players,errors=errors)
+
     def load(p):
         if "Out" in p["injury"]:
             return
@@ -121,11 +135,11 @@ def rank(data):
     ranked, skipped = [], []
     for p in data["players"]:
         name = p["player_name"]
-        if "log" not in p:
+        if "log" not in p and "season_rows" not in p:
             skipped.append([name, p["injury"] or "Sin registro"])
             continue
         try:
-            rows = history(p["log"], day, p["year"])
+            rows = p["season_rows"] if "season_rows" in p else history(p["log"], day, p["year"])
             if not rows:
                 skipped.append([name, "Sin apariciones anteriores en ESPN"])
                 continue
@@ -168,7 +182,15 @@ def report(d):
 
 
 if __name__ == "__main__":
-    data = collect(datetime.now(ET).date())
+    if "--sqlite" in sys.argv:
+        from data.history_store import connect_history
+        db=connect_history(".career/history.sqlite")
+        try:
+            data=collect(datetime.now(ET).date(),db)
+        finally:
+            db.close()
+    else:
+        data = collect(datetime.now(ET).date())
     output = rank(data)
     Path("jornada.json").write_text(json.dumps(output, ensure_ascii=False, indent=2))
     Path("jornada.md").write_text(report(output))
