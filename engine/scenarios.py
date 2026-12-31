@@ -1,4 +1,5 @@
 """Escenarios condicionales de una jornada, con evidencia anterior al partido."""
+from functools import lru_cache
 import argparse
 import json
 from calendar import monthrange
@@ -57,6 +58,7 @@ def interval(start, end):
     return result
 
 
+@lru_cache(maxsize=4)
 def number_links(limit):
     """Relaciones exactas en ambas direcciones, sin encadenar operaciones."""
     sieve = bytearray([1]) * (limit + 1)
@@ -77,10 +79,17 @@ def number_links(limit):
     return links
 
 
+def surname(name):
+    parts = name.split()
+    if len(parts)>1 and parts[-1].upper().strip(".") in {"JR","SR","II","III","IV","V"}:
+        return parts[-2]
+    return parts[-1]
+
+
 def catalog(p, day):
     name = p["player_name"]
     words = [DD, DAYS[day.weekday()], p.get("arena"), *p.get("phrases", [])]
-    for label in (name, p.get("full_name", name), p.get("surname", name.split()[-1])):
+    for label in (name, p.get("full_name", name), p.get("surname", surname(name))):
         words.extend([label, f"{label} {DD}"])
     for code in (p["team"], p["opponent"]):
         t = TEAMS[code]
@@ -196,7 +205,7 @@ def analyze(p, day):
                 evidence[row[field]][field].append(key)
         if "next_dd" in row:
             anchors[row["next_dd"]].append(key)
-    links = number_links(max(max(evidence), max(anchors)))
+    links = number_links(max(20000, max(evidence), max(anchors)))
     scenarios = []
     for n, scopes in anchors.items():
         matches = []

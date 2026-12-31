@@ -182,3 +182,51 @@ coincidente. Máximo 7. Los empates se ordenan por frecuencia reciente,
 partidos y nombre. Cero indica ausencia de coincidencia admisible.
 Es una regla exploratoria sin calibrar. El informe separa partidos pendientes
 de los iniciados al consultar ESPN. Ningún resultado en curso alimenta el cálculo.
+
+## Historial de carrera y partidos posteriores
+
+Ejecuta `python -m engine.outlook` o descarga **proyecciones** en Actions →
+Jornada NBA. Este trabajo se ejecuta junto al informe de temporada. Consulta
+cuatro fechas desde hoy en Nueva York y hasta tres partidos por equipo.
+Usa las plantillas actuales. Los traspasos, aplazamientos, rotaciones y cambios
+de lesión posteriores a la captura pueden cambiar los escenarios.
+
+### Cobertura
+
+El calendario, las plantillas y los totales individuales proceden de ESPN.
+Los [registros históricos de hoopR](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores)
+se leen desde 2003-04. Solo se admiten apariciones de temporada regular y
+playoffs anteriores a hoy. Se filtran las exhibiciones, el play-in, los DNP
+y las finales de Copa conocidas hasta diciembre de 2026. Actualiza CUP para
+las siguientes ediciones. Las franquicias se agrupan por su código actual.
+El debut se estima con la primera aparición disponible.
+
+Se comparan los partidos por temporada y fase con ESPN. Si difieren, se intenta
+recuperar el registro individual de esa fase. Si la diferencia persiste se
+excluye al jugador y se indican [partidos encontrados, partidos esperados]
+en excluded. Un total ya actualizado durante la jornada puede causar una
+exclusión temporal. La concordancia del número de partidos no garantiza
+cada estadística. Los archivos previos quedan en .career/box. La temporada
+actual se vuelve a descargar en cada ejecución.
+
+### Lectura de los resultados
+
+- proyecciones.md muestra hasta diez jugadores por fecha y supuesto, sin
+  partidos ya iniciados ni jugadores marcados Out. En la sección primer partido
+  no hay encuentros previos de ese equipo dentro del horizonte.
+- proyecciones.json incluye también los partidos iniciados y las bajas como
+  referencias condicionales. Filtra state por STATUS_SCHEDULED y revisa injury.
+  El campo prior registra las hipótesis en orden. Cada encuentro previo admite
+  ausencia, aparición sin DD o aparición con DD. Se generan 1, 3 y 9 ramas
+  respectivamente para el primer, segundo y tercer partido. Los conteos de
+  carrera incluyen playoffs. regular los separa. recent solo usa datos observados.
+- Cada hito DD +1 se evalúa por separado. Se conserva la mejor evidencia de
+  cada familia (DD, jugador, partido, edad, debut, calendario, intervalos y PJ).
+  Una igualdad con DOUBLE DOUBLE aporta 4 puntos, con jugador o partido 2,
+  y las demás igualdades o relaciones matemáticas 1. Primero se ordena por
+  familias distintas, luego por puntos y frecuencia reciente. Las familias
+  pueden estar correlacionadas. Las semanas completas se redondean hacia abajo
+  y ‖ indica concatenación. Los valores inferiores a 10 se omiten.
+- El modelo explora coincidencias. No estima la probabilidad de las ramas
+  ni ha demostrado una ventaja predictiva. Una lista hits vacía indica que
+  ningún hito superó los filtros.

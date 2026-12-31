@@ -80,7 +80,7 @@ def history(log, day, year):
     rows = []
     for block in log["seasonTypes"]:
         label = block["displayName"]
-        if not label.endswith(("Regular Season", "Postseason", "Playoffs")):
+        if label.split(" ", 1)[-1] not in (REG, "Postseason", PLAY):
             continue
         phase = REG if label.endswith(REG) else PLAY
         for group in block["categories"]:
