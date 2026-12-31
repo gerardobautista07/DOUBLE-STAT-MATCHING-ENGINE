@@ -1,0 +1,131 @@
+{
+  "cutoff_et": "2026-12-29",
+  "snapshot": "2026-12-30",
+  "season": "2026-27",
+  "definitions": {
+    "dd5": "2+ of PTS REB AST STL BLK >=10",
+    "dd3": "2+ of PTS REB AST >=10"
+  },
+  "source": "https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores",
+  "players": {
+    "Naz Reid": {
+      "coverage": "COUNT_RECONCILED",
+      "debut": "2019-12-08",
+      "first_season_end": 2020,
+      "appearances": 562,
+      "matched": 562,
+      "archive_games": 562,
+      "queries": {
+        "career_thursday_REGULAR": {
+          "gp": 46,
+          "verified": true,
+          "dd5": 4,
+          "dd5_dates": [
+            "2021-12-23",
+            "2024-10-24",
+            "2025-02-06",
+            "2025-02-13"
+          ],
+          "dd3": 4,
+          "dd3_dates": [
+            "2021-12-23",
+            "2024-10-24",
+            "2025-02-06",
+            "2025-02-13"
+          ]
+        },
+        "season_regular": {
+          "gp": 31,
+          "verified": true,
+          "dd5": 11,
+          "dd5_dates": [
+            "2026-10-21",
+            "2026-10-26",
+            "2026-10-30",
+            "2026-11-09",
+            "2026-11-17",
+            "2026-11-20",
+            "2026-11-30",
+            "2026-12-07",
+            "2026-12-21",
+            "2026-12-26",
+            "2026-12-29"
+          ],
+          "dd3": 11,
+          "dd3_dates": [
+            "2026-10-21",
+            "2026-10-26",
+            "2026-10-30",
+            "2026-11-09",
+            "2026-11-17",
+            "2026-11-20",
+            "2026-11-30",
+            "2026-12-07",
+            "2026-12-21",
+            "2026-12-26",
+            "2026-12-29"
+          ]
+        },
+        "season_thursday_regular": {
+          "gp": 2,
+          "verified": true,
+          "dd5": 0,
+          "dd5_dates": [],
+          "dd3": 0,
+          "dd3_dates": []
+        },
+        "career_thursday_PLAYOFFS": {
+          "gp": 7,
+          "verified": true,
+          "dd5": 1,
+          "dd5_dates": [
+            "2024-05-16"
+          ],
+          "dd3": 1,
+          "dd3_dates": [
+            "2024-05-16"
+          ]
+        }
+      }
+    },
+    "Brook Lopez": {
+      "coverage": "COUNT_RECONCILED",
+      "debut": "2008-10-29",
+      "first_season_end": 2009,
+      "appearances": 1301,
+      "matched": 1301,
+      "archive_games": 1301,
+      "queries": {
+        "career_MIN_REGULAR": {
+          "gp": 35,
+          "verified": true,
+          "dd5": 5,
+          "dd5_dates": [
+            "2008-12-05",
+            "2009-10-28",
+            "2011-04-05",
+            "2015-12-20",
+            "2026-12-02"
+          ],
+          "dd3": 5,
+          "dd3_dates": [
+            "2008-12-05",
+            "2009-10-28",
+            "2011-04-05",
+            "2015-12-20",
+            "2026-12-02"
+          ]
+        },
+        "career_MIN_PLAYOFFS": {
+          "gp": 0,
+          "verified": true,
+          "dd5": 0,
+          "dd5_dates": [],
+          "dd3": 0,
+          "dd3_dates": []
+        }
+      }
+    }
+  },
+  "official_errors": {}
+}

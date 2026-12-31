@@ -21,7 +21,7 @@ def dd(stats):
     return int(sum(v >= 10 for v in values) >= 2)
 
 
-def load_archive(path, ids, cutoff):
+def load_archive(path, ids, cutoff, *, dual=False):
     players = defaultdict(dict)
     with open(path, encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream)
@@ -67,12 +67,14 @@ def load_archive(path, ids, cutoff):
                 continue
             if gid in players[pid]:
                 raise ValueError(f"Duplicado NBA {gid} {pid}")
+            stats = dict(zip(FIELDS,values))
             players[pid][gid] = (
                 day,
                 int(float(team or 0)),
                 int(float(opp or 0)),
                 "HOME" if home == "1" else "AWAY",
-                dd(dict(zip(FIELDS, values))),
+                dd(stats),
+                *((int(sum(float(stats[k])>=10 for k in FIELDS[:3])>=2),) if dual else ()),
             )
     return players
 
