@@ -73,6 +73,9 @@ class Universal(unittest.TestCase):
             self.assertEqual((summary["roster"], summary["evaluated"]), (2, 1))
             with gzip.open(Path(out) / "jugadores.jsonl.gz") as stream:
                 a, b = map(json.loads, stream)
+            self.assertEqual(summary["rotation"]["statuses"], {"NO_VERIFIED_FIXTURE": 2})
+            self.assertIsNone(a["rotation"]["estimate"])
+            self.assertIsNone(b["rotation"]["workload"])
             self.assertTrue(a["sports"]["calibrated"])
             self.assertEqual(
                 a["player"]["sports_observed"]["total / carrera"]["dd"], 20

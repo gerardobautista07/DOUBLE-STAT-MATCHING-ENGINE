@@ -172,6 +172,7 @@ def teammates(roster, p, g, data, now, hist, cutoff):
                 name=mate["full_name"],
                 position=mate.get("roster_position"),
                 recent=stats(prior[-5:]) if prior else None,
+                recent_role=role([r["starter"] for r in prior[-10:]]),
                 source=report["source"],
                 evidence=report["evidence"],
             )
@@ -206,6 +207,7 @@ def reader(db, snapshot, data):
             teammates=None,
             history_coverage=p.get("coverage"),
             snapshot=snapshot,
+            as_of=now.isoformat(),
         )
         if not pid or p.get("identity_status") != "VERIFIED":
             return dict(result, status="UNVERIFIED_IDENTITY")
@@ -215,6 +217,8 @@ def reader(db, snapshot, data):
             or p.get("espn_team_id") != g["team_id"]
             or not g.get("scheduled_at")
             or not g.get("game_id")
+            or not g.get("season_end")
+            or not g.get("season_type")
         ):
             return dict(result, status="NO_VERIFIED_FIXTURE")
         cutoff = ctx["cutoff"]
@@ -276,7 +280,7 @@ def reader(db, snapshot, data):
                 availability="availability_report",
             ),
             joint_samples=current,
-            simulation_ready=bool(
+            joint_inputs_complete=bool(
                 not estimate["reason"]
                 and all(None not in (r["pts"], r["reb"], r["ast"]) for r in current)
             ),
@@ -290,3 +294,52 @@ def reader(db, snapshot, data):
         return result
 
     return lookup
+
+
+def columns(x):
+    est = x.get("estimate") or {}
+    season = x.get("season") or {}
+    career = x.get("career_observed") or {}
+    load = x.get("workload") or {}
+    mates = x.get("teammates")
+    result = dict(
+        estado_rotacion=x["status"],
+        alineacion=x["lineup"],
+        rol_prepartido=x.get("inferred_role"),
+        rol_anterior=x.get("previous_role"),
+        cambio_rol=x.get("role_change"),
+        minutos_si_juega=est.get("minutes"),
+        min_p10=est.get("p10"),
+        min_p90=est.get("p90"),
+        muestra_minutos=est.get("n"),
+        fecha_ultima_aparicion=load.get("last_played"),
+        descanso_dias=load.get("rest_days"),
+        back_to_back=load.get("back_to_back"),
+        fechas_pendientes=" | ".join(load.get("unresolved_dates", [])),
+        min_media_historica=career.get("mean"),
+        min_historicos_con_dato=career.get("minute_records"),
+        min_media_fase=season.get("mean"),
+        min_sd_fase=season.get("sd"),
+        titularidades_fase=season.get("starts"),
+        suplencias_fase=season.get("reserves"),
+        bajas_verificadas=(
+            len(mates["out"]) if mates and mates["confirmed_statuses"] else None
+        ),
+        bajas_titulares_inferidos=(
+            sum(m["recent_role"] == "starter" for m in mates["out"])
+            if mates and mates["out"]
+            else None
+        ),
+        companeros_out=" | ".join(m["name"] for m in mates["out"]) if mates else None,
+        fuente_rotacion=(x.get("sources") or {}).get("box"),
+        fuente_calendario=(x.get("sources") or {}).get("schedule"),
+        muestras_conjuntas=x.get("joint_inputs_complete"),
+    )
+    for n in ("5", "10", "20"):
+        bucket = x.get("recent", {}).get(n) or {}
+        for k in ("games", "minute_records", "mean", "sd", "starts", "reserves"):
+            result[f"rotation_{k}_{n}"] = bucket.get(k)
+    for n in ("4", "7"):
+        for k in ("games", "minutes"):
+            result[f"load_{k}_{n}"] = load.get(n, {}).get(k)
+    return result

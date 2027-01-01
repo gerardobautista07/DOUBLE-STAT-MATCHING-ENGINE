@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from data import rotation
 from data.matchup import columns, reader, group
 from data.history_store import connect_history
 from data.availability import apply_report, capture_snapshot, STATES
@@ -52,6 +53,9 @@ def detail(row):
         disponibilidad=row["availability"],
         grupo=group(row["availability"]),
         **columns(row.get("matchup")),
+        **rotation.columns(
+            row.get("rotation", dict(status="UNKNOWN", lineup="UNKNOWN"))
+        ),
         fuente_disponibilidad=report.get("source"),
         publicado=primary.get("published"),
         consultado=primary.get("queried"),
@@ -85,6 +89,7 @@ def export(
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
     matchup = reader(db, snapshot)
+    rotations = None
     index = []
     new = 0
     schedule = {}
@@ -106,9 +111,13 @@ def export(
                         game.pop("scheduled_at", None)
                     if not game.get("scheduled_at"):
                         row["warnings"].append("TIP_UNVERIFIED")
+            if rotations is None:
+                rotations = rotation.reader(db, snapshot, availability)
+            now = datetime.now(EAST)
             if availability is not None:
-                apply_report(row, availability, datetime.now(EAST))
+                apply_report(row, availability, now)
             row["matchup"] = matchup(row["player"])
+            row["rotation"] = rotations(row, now)
             index.append(detail(row))
             if freeze:
                 new += int(register(db, row))
@@ -139,6 +148,25 @@ def export(
         metadata_observed_at=metadata["observed_at"] if metadata else None,
         cutoff=index[0]["corte"],
         roster=len(index),
+        rotation=dict(
+            statuses=Counter(r["estado_rotacion"] for r in index),
+            lineup=Counter(r["alineacion"] for r in index),
+            role_changes=sum(r["cambio_rol"] is True for r in index),
+            compared_roles=sum(r["cambio_rol"] is not None for r in index),
+            with_teammates_out=sum(bool(r["bajas_verificadas"]) for r in index),
+            back_to_back=sum(r["back_to_back"] is True for r in index),
+            joint_samples=sum(bool(r["muestras_conjuntas"]) for r in index),
+            coverage={
+                k: sum(r[k] is not None for r in index)
+                for k in (
+                    "descanso_dias",
+                    "load_minutes_4",
+                    "load_minutes_7",
+                    "min_media_historica",
+                    "min_media_fase",
+                )
+            },
+        ),
         matchup=dict(
             groups=Counter(r["grupo"] for r in index),
             position=sum(bool(r["posicion_ESPN"]) for r in index),
@@ -202,13 +230,17 @@ def export(
             "Defensa del rival · últimos 10 partidos observados en SQLite. DD totales y REB/AST/PTS por partido de jugadores en actas hoopR. PTS/100 estimados. Posición ESPN y rol inferido. Ver jornada.csv para fechas, denominadores, fuentes y ventanas completas.\n",
             file=f,
         )
+        print(
+            "Rotación · minutos condicionales y dispersión empírica sin calibrar. Rol inferido, sin quinteto confirmado. La carga refleja minutos observados, sin diagnóstico físico. Bajas indica solo compañeros Out verificados.\n",
+            file=f,
+        )
         current = None
         for r in index:
             if current != r["grupo"]:
                 current = r["grupo"]
                 print(f"\n## {current.replace('_',' ').title()}\n", file=f)
                 print(
-                    "|Fecha|Jugador|Equipo|Rival|Cobertura|DD si juega|Grado|Disponibilidad|Pos.|Rol|GP|DD|REB|AST|PTS|PTS/100|GP eficiencia|\n|---|---|---|---|---|---:|---|---|---|---|---|---|---|---|---|---|---|",
+                    "|Fecha|Jugador|Equipo|Rival|Cobertura|DD si juega|Grado|Disponibilidad|Pos.|Rol|GP|DD|REB|AST|PTS|PTS/100|GP eficiencia|Alineación|Min|P10|P90|Descanso|B2B|GP 4d|Min 4d|GP 7d|Min 7d|Bajas|\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---:|---|---|---|---|---|---|---|---|---|---|---|",
                     file=f,
                 )
             prob = r["probabilidad_si_juega"]
@@ -231,6 +263,17 @@ def export(
                     "overall_pts_per_game_10",
                     "estimated_pts_per100_10",
                     "efficiency_games_10",
+                    "alineacion",
+                    "minutos_si_juega",
+                    "min_p10",
+                    "min_p90",
+                    "descanso_dias",
+                    "back_to_back",
+                    "load_games_4",
+                    "load_minutes_4",
+                    "load_games_7",
+                    "load_minutes_7",
+                    "bajas_verificadas",
                 )
             )
             print(

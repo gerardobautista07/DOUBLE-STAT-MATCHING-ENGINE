@@ -125,7 +125,7 @@ class Rotation(unittest.TestCase):
         self.row["availability"] = "Out"
         x = self.lookup()
         self.assertEqual(x["status"], "OUT")
-        self.assertFalse(x["simulation_ready"])
+        self.assertFalse(x["joint_inputs_complete"])
         self.assertNotIn("minutes", x["estimate"])
 
     def test_gap_and_no_history(self):
@@ -136,6 +136,16 @@ class Rotation(unittest.TestCase):
         self.assertIsNone(workload(rows, d, prev, {"2026-12-31": True})["rest_days"])
         self.assertEqual(workload(rows, d, prev, {"2026-12-31": False})["rest_days"], 1)
         self.assertIsNone(workload([], d, prev, {})["7"]["games"])
+
+    def test_no_role_on_disagreement_or_short_window(self):
+        self.row["matchup"]["inferred_role"] = "reserve"
+        x = self.lookup()
+        self.assertEqual(x["lineup"], "UNKNOWN")
+        self.assertIsNone(x["confirmed_lineup"])
+        self.db.execute("DELETE FROM sports_dd WHERE event_id != '19'")
+        self.assertEqual(self.lookup()["status"], "SHORT_WINDOW")
+        self.db.execute("INSERT INTO sports_dd SELECT * FROM sports_dd")
+        self.assertEqual(self.lookup()["status"], "DUPLICATE_GAME")
 
     def test_empirical_weights(self):
         rows = [dict(minutes=n, starter=int(n < 20)) for n in [10, 12, 30, 35, 40]]

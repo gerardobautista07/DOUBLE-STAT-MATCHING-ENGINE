@@ -71,6 +71,7 @@ def publish(folder=Path("informes"), out=Path("reports/operation")):
                 availability=r["availability"],
                 availability_group=group(r["availability"]),
                 matchup=r.get("matchup"),
+                rotation=r.get("rotation"),
                 availability_report=r.get("availability_report"),
                 participation_probability=None,
                 conditional_on_playing=True,
