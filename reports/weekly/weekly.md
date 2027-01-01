@@ -1,8 +1,8 @@
 # DD · seguimiento semanal
 
-Fuente de la captura cc4f331b00ae7cb6ee1f76db9810afd464de1b27. Protocolo 41c4634. Registro 2027-01-01T01:49:21+00:00.
+Fuente de la captura 6fe8f5d7dfc43ca5851582d205ca955e6d10c933. Protocolo 41c4634. Registro 2027-01-01T01:49:21+00:00.
 
-**INCONCLUSA · 0/90 jornadas prospectivas evaluables.** Temporada regular 2026-27. La tabla acumulada incluye el ledger completo de la captura. La semana cerrada va de 2026-12-24 a 2026-12-30 en Nueva York.
+**INCONCLUSA · 0/80 jornadas prospectivas evaluables.** Enmienda 8f7325a. Objetivo original de 90 alcanzado = no. Temporada regular 2026-27. La tabla acumulada incluye el ledger completo de la captura. La semana cerrada va de 2026-12-24 a 2026-12-30 en Nueva York.
 
 774 originales, 1179 revisiones, 127 resultados y 647 pendientes. 143 originales sin probabilidad. Se excluyen 180 originales sin fase o temporada y 0 de otras competiciones.
 
