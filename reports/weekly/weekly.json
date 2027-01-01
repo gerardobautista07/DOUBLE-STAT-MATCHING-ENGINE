@@ -1,0 +1,514 @@
+{
+  "closed": false,
+  "closure": null,
+  "decision": "INCONCLUSA",
+  "excluded": {
+    "legacy_without_phase": 180
+  },
+  "groups": {
+    "historical": {
+      "counts": {
+        "dd_observed": 6,
+        "dnp": 12,
+        "original_abstentions": 50,
+        "pending": 153,
+        "played": 115,
+        "primary_abstention": 14,
+        "primary_paired": 101,
+        "registered": 280,
+        "secondary_abstention": 14,
+        "secondary_paired": 101
+      },
+      "primary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [
+          "2026-12-31"
+        ],
+        "days": 1,
+        "dd": 6,
+        "games": 5,
+        "improvement": {
+          "brier": 0.009877381927224677,
+          "ece": -0.010578205914480353,
+          "log_loss": 0.03753456707363609
+        },
+        "model": {
+          "brier": 0.026995094862157717,
+          "ece": 0.047842621507058564,
+          "log_loss": 0.09871571032369339,
+          "ranges": [
+            {
+              "bin": 0,
+              "brier": 0.0011184669936487933,
+              "dd": 0,
+              "log_loss": 0.023692729910712772,
+              "mean": 0.023107936072240893,
+              "n": 84,
+              "observed": 0.0
+            },
+            {
+              "bin": 1,
+              "brier": 0.022073680171671543,
+              "dd": 0,
+              "log_loss": 0.15847533666173044,
+              "mean": 0.14613597840070724,
+              "n": 7,
+              "observed": 0.0
+            },
+            {
+              "bin": 2,
+              "brier": 0.21634161808839583,
+              "dd": 1,
+              "log_loss": 0.6198360657735665,
+              "mean": 0.24589491387208304,
+              "n": 3,
+              "observed": 0.3333333333333333
+            },
+            {
+              "bin": 3,
+              "brier": 0.3139154445717267,
+              "dd": 2,
+              "log_loss": 0.8239833688679287,
+              "mean": 0.33329705397288006,
+              "n": 3,
+              "observed": 0.6666666666666666
+            },
+            {
+              "bin": 4,
+              "brier": 0.25293272486435203,
+              "dd": 1,
+              "log_loss": 0.6990126972598489,
+              "mean": 0.4970758259296417,
+              "n": 1,
+              "observed": 1.0
+            },
+            {
+              "bin": 6,
+              "brier": 0.21144455985500343,
+              "dd": 2,
+              "log_loss": 0.6134330241255704,
+              "mean": 0.6324206590652466,
+              "n": 3,
+              "observed": 0.6666666666666666
+            }
+          ]
+        },
+        "n": 101,
+        "players": 101,
+        "reference": {
+          "brier": 0.036872476789382394,
+          "ece": 0.03726441559257821,
+          "log_loss": 0.13625027739732948,
+          "ranges": [
+            {
+              "bin": 0,
+              "brier": 0.0017031022541450095,
+              "dd": 0,
+              "log_loss": 0.03377665284844523,
+              "mean": 0.032884604019017175,
+              "n": 79,
+              "observed": 0.0
+            },
+            {
+              "bin": 1,
+              "brier": 0.1066713553529418,
+              "dd": 1,
+              "log_loss": 0.38077864055080934,
+              "mean": 0.1384220933422201,
+              "n": 9,
+              "observed": 0.1111111111111111
+            },
+            {
+              "bin": 2,
+              "brier": 0.1488302873807193,
+              "dd": 1,
+              "log_loss": 0.4714608530742838,
+              "mean": 0.24717908676672812,
+              "n": 5,
+              "observed": 0.2
+            },
+            {
+              "bin": 3,
+              "brier": 0.24631692832677654,
+              "dd": 2,
+              "log_loss": 0.6869672596061737,
+              "mean": 0.3528502797335136,
+              "n": 5,
+              "observed": 0.4
+            },
+            {
+              "bin": 5,
+              "brier": 0.281227840253812,
+              "dd": 1,
+              "log_loss": 0.7569563812176958,
+              "mean": 0.5730762233945788,
+              "n": 2,
+              "observed": 0.5
+            },
+            {
+              "bin": 6,
+              "brier": 0.09134112042858637,
+              "dd": 1,
+              "log_loss": 0.3598613513081403,
+              "mean": 0.6977730646871686,
+              "n": 1,
+              "observed": 1.0
+            }
+          ]
+        }
+      },
+      "primary_coverage": 0.8782608695652174,
+      "rescheduled": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "secondary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [
+          "2026-12-31"
+        ],
+        "days": 1,
+        "dd": 6,
+        "games": 5,
+        "improvement": {
+          "brier": 0.009877381927224677,
+          "ece": -0.010578205914480353,
+          "log_loss": 0.03753456707363609
+        },
+        "model": {
+          "brier": 0.026995094862157717,
+          "ece": 0.047842621507058564,
+          "log_loss": 0.09871571032369339,
+          "ranges": [
+            {
+              "bin": 0,
+              "brier": 0.0011184669936487933,
+              "dd": 0,
+              "log_loss": 0.023692729910712772,
+              "mean": 0.023107936072240893,
+              "n": 84,
+              "observed": 0.0
+            },
+            {
+              "bin": 1,
+              "brier": 0.022073680171671543,
+              "dd": 0,
+              "log_loss": 0.15847533666173044,
+              "mean": 0.14613597840070724,
+              "n": 7,
+              "observed": 0.0
+            },
+            {
+              "bin": 2,
+              "brier": 0.21634161808839583,
+              "dd": 1,
+              "log_loss": 0.6198360657735665,
+              "mean": 0.24589491387208304,
+              "n": 3,
+              "observed": 0.3333333333333333
+            },
+            {
+              "bin": 3,
+              "brier": 0.3139154445717267,
+              "dd": 2,
+              "log_loss": 0.8239833688679287,
+              "mean": 0.33329705397288006,
+              "n": 3,
+              "observed": 0.6666666666666666
+            },
+            {
+              "bin": 4,
+              "brier": 0.25293272486435203,
+              "dd": 1,
+              "log_loss": 0.6990126972598489,
+              "mean": 0.4970758259296417,
+              "n": 1,
+              "observed": 1.0
+            },
+            {
+              "bin": 6,
+              "brier": 0.21144455985500343,
+              "dd": 2,
+              "log_loss": 0.6134330241255704,
+              "mean": 0.6324206590652466,
+              "n": 3,
+              "observed": 0.6666666666666666
+            }
+          ]
+        },
+        "n": 101,
+        "players": 101,
+        "reference": {
+          "brier": 0.036872476789382394,
+          "ece": 0.03726441559257821,
+          "log_loss": 0.13625027739732948,
+          "ranges": [
+            {
+              "bin": 0,
+              "brier": 0.0017031022541450095,
+              "dd": 0,
+              "log_loss": 0.03377665284844523,
+              "mean": 0.032884604019017175,
+              "n": 79,
+              "observed": 0.0
+            },
+            {
+              "bin": 1,
+              "brier": 0.1066713553529418,
+              "dd": 1,
+              "log_loss": 0.38077864055080934,
+              "mean": 0.1384220933422201,
+              "n": 9,
+              "observed": 0.1111111111111111
+            },
+            {
+              "bin": 2,
+              "brier": 0.1488302873807193,
+              "dd": 1,
+              "log_loss": 0.4714608530742838,
+              "mean": 0.24717908676672812,
+              "n": 5,
+              "observed": 0.2
+            },
+            {
+              "bin": 3,
+              "brier": 0.24631692832677654,
+              "dd": 2,
+              "log_loss": 0.6869672596061737,
+              "mean": 0.3528502797335136,
+              "n": 5,
+              "observed": 0.4
+            },
+            {
+              "bin": 5,
+              "brier": 0.281227840253812,
+              "dd": 1,
+              "log_loss": 0.7569563812176958,
+              "mean": 0.5730762233945788,
+              "n": 2,
+              "observed": 0.5
+            },
+            {
+              "bin": 6,
+              "brier": 0.09134112042858637,
+              "dd": 1,
+              "log_loss": 0.3598613513081403,
+              "mean": 0.6977730646871686,
+              "n": 1,
+              "observed": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "prospective": {
+      "counts": {
+        "original_abstentions": 59,
+        "pending": 314,
+        "registered": 314
+      },
+      "primary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "primary_coverage": null,
+      "rescheduled": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "secondary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      }
+    },
+    "week_historical": {
+      "counts": {},
+      "primary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "primary_coverage": null,
+      "rescheduled": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "secondary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      }
+    },
+    "week_prospective": {
+      "counts": {},
+      "primary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "primary_coverage": null,
+      "rescheduled": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      },
+      "secondary": {
+        "blocks7": null,
+        "by_day": null,
+        "dates": [],
+        "days": 0,
+        "dd": 0,
+        "games": 0,
+        "improvement": null,
+        "model": null,
+        "n": 0,
+        "players": 0,
+        "reference": null
+      }
+    }
+  },
+  "ledger": {
+    "abstentions": 143,
+    "dnp": 12,
+    "observed_dd": 6,
+    "originals": 774,
+    "pending": 647,
+    "played": 115,
+    "results": 127,
+    "revisions": 1179
+  },
+  "ledger_files": {
+    "20261231T131254108743.jsonl": "a5b12280dcf10600b96a7fc9f69e54499eee205506c50044402ee10fd1bb5ac3",
+    "20261231T183848624688.jsonl": "7b8b1756fcd8c71109fb39ed3ef4fb91706208476260b9ad3100a97425a98754",
+    "20261231T191044081361.jsonl": "51098201cc09fb467027ad2b95a2a3846d6336fbea1b88300bfebdc556cb75de",
+    "20261231T193315288004.jsonl": "5e95f5b8f4dbc2797fb15e06010d354d99ad2ef9efcd3b275926e62da0bab084",
+    "20261231T195125928889.jsonl": "146891dd18c757709eecf4124df86b5eae09abe801c1d908b61133377d542620",
+    "20261231T203158631782.jsonl.xz": "f3a23ab55b4fe89a5650a72c1783c7af6bb3db1a8d711caaf50888e76e32d65a"
+  },
+  "minimum_days": 90,
+  "numerical_grades": {
+    "historical": {
+      "A": 78,
+      "A+": 5,
+      "B": 149,
+      "C": 30,
+      "unclassified": 18
+    },
+    "prospective": {
+      "A": 89,
+      "A+": 5,
+      "B": 172,
+      "C": 27,
+      "unclassified": 21
+    },
+    "week_historical": {},
+    "week_prospective": {}
+  },
+  "protocol": "41c4634",
+  "registered": "2027-01-01T01:49:21+00:00",
+  "source_commit": "cc4f331b00ae7cb6ee1f76db9810afd464de1b27",
+  "sources": {
+    "availability": {
+      "Available": 1,
+      "Doubtful": 4,
+      "Out": 31,
+      "Probable": 0,
+      "Questionable": 13,
+      "Unknown": 479
+    },
+    "availability_errors": {},
+    "conflicts": 0,
+    "history_errors": {
+      "espn5148538": "404 Client Error: Not Found for url: https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/5148538/stats?seasontype=2",
+      "nba_directory": "403 Client Error: Forbidden for url: https://www.nba.com/players"
+    },
+    "incident_count": 0,
+    "schedule_changes": 0,
+    "schedule_errors": {},
+    "snapshot": "2026-12-31",
+    "start_errors": {}
+  },
+  "week": [
+    "2026-12-24",
+    "2026-12-30"
+  ]
+}

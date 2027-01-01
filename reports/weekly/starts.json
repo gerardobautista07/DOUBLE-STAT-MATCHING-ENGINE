@@ -1,0 +1,52 @@
+{
+  "401910227": {
+    "checked": "2026-12-31T20:54:18.623674-05:00",
+    "day": "2026-12-31",
+    "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910227",
+    "start": "2026-12-31T20:10:51+00:00",
+    "teams": [
+      "1",
+      "15"
+    ]
+  },
+  "401910228": {
+    "checked": "2026-12-31T20:54:18.778964-05:00",
+    "day": "2026-12-31",
+    "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910228",
+    "start": "2026-12-31T20:10:32+00:00",
+    "teams": [
+      "12",
+      "5"
+    ]
+  },
+  "401910229": {
+    "checked": "2026-12-31T20:54:18.912095-05:00",
+    "day": "2026-12-31",
+    "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910229",
+    "start": "2026-12-31T20:10:41+00:00",
+    "teams": [
+      "11",
+      "19"
+    ]
+  },
+  "401910230": {
+    "checked": "2026-12-31T20:54:19.097297-05:00",
+    "day": "2026-12-31",
+    "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910230",
+    "start": "2026-12-31T21:08:37+00:00",
+    "teams": [
+      "16",
+      "7"
+    ]
+  },
+  "401910231": {
+    "checked": "2026-12-31T20:54:19.276713-05:00",
+    "day": "2026-12-31",
+    "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910231",
+    "start": "2026-12-31T23:11:24+00:00",
+    "teams": [
+      "17",
+      "23"
+    ]
+  }
+}
