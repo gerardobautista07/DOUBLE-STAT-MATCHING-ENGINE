@@ -1,9 +1,9 @@
 {
-  "snapshot": "2026-12-31",
+  "snapshot": "2027-01-01",
   "nba_subset": {
     "histories": 507,
-    "appearances": 159388,
-    "dd": 18881,
+    "appearances": 159589,
+    "dd": 18893,
     "careers": {
       "COUNT_RECONCILED": 498,
       "PARTIAL": 8,
@@ -11,9 +11,9 @@
       "PENDING": 10
     }
   },
-  "player_years": 2916,
-  "player_years_all_observed_phases_reconciled": 2915,
-  "cutoff": "2026-12-30",
+  "player_years": 2917,
+  "player_years_all_observed_phases_reconciled": 2916,
+  "cutoff": "2026-12-31",
   "nba_active": null,
   "directory": "ESPN + verified SQLite links",
   "source_errors": {
@@ -30,15 +30,15 @@
     "VERIFIED": 517
   },
   "histories": 517,
-  "appearances": 162614,
-  "events": 20951,
-  "dd": 19813,
-  "non_dd": 142801,
+  "appearances": 162816,
+  "events": 20960,
+  "dd": 19825,
+  "non_dd": 142991,
   "first": "2003-10-29",
-  "last": "2026-12-30",
+  "last": "2026-12-31",
   "seasons": {
-    "player_phase": 4109,
-    "reconciled": 4108,
+    "player_phase": 4110,
+    "reconciled": 4109,
     "discrepancies": 1,
     "missing": 0
   },

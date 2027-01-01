@@ -1,10 +1,10 @@
 {
   "jornada.csv": {
-    "bytes": 1100716,
-    "sha256": "f98ce66166ee15a77178cc97e213b20d9f52926aa8a3a3c1224dd094cb0a289f"
+    "bytes": 1114684,
+    "sha256": "1fb5a3532c3be8f72735a1511129d3e89d7eb6ceb05f6707a0bb513d489f0965"
   },
   "jugadores.jsonl": {
-    "bytes": 7005356,
-    "sha256": "326e0456e305621ce66ff5c08cc19502b5af006dc86846ef05194a84eba47aa3"
+    "bytes": 7276240,
+    "sha256": "1e0cdd0643107c7a8c360228eb026b3d2512a4dce17e009d38aff01798c7f010"
   }
 }

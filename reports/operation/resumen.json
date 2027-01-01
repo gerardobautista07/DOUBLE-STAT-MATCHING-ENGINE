@@ -1,67 +1,68 @@
 {
-  "snapshot": "2026-12-31",
+  "snapshot": "2027-01-01",
   "metadata_observed_at": null,
-  "cutoff": "2026-12-30",
+  "cutoff": "2026-12-31",
   "roster": 528,
   "rotation": {
     "statuses": {
-      "ESTIMATED": 408,
-      "SHORT_WINDOW": 59,
-      "MISSING_MINUTES": 27,
+      "SHORT_WINDOW": 46,
+      "ESTIMATED": 396,
+      "MISSING_MINUTES": 25,
       "UNVERIFIED_IDENTITY": 11,
-      "OUT": 23
+      "OUT": 50
     },
     "lineup": {
-      "INFERRED": 396,
-      "UNKNOWN": 109,
-      "OUT": 23
+      "UNKNOWN": 92,
+      "INFERRED": 386,
+      "OUT": 50
     },
-    "role_changes": 32,
-    "compared_roles": 302,
-    "with_teammates_out": 120,
-    "back_to_back": 0,
-    "joint_samples": 408,
+    "role_changes": 31,
+    "compared_roles": 304,
+    "with_teammates_out": 207,
+    "back_to_back": 44,
+    "joint_samples": 396,
     "coverage": {
-      "descanso_dias": 201,
-      "load_minutes_4": 200,
-      "load_minutes_7": 199,
+      "descanso_dias": 498,
+      "load_minutes_4": 495,
+      "load_minutes_7": 494,
       "min_media_historica": 507,
-      "min_media_fase": 490
+      "min_media_fase": 491
     }
   },
   "matchup": {
     "groups": {
-      "sin_confirmar": 505,
-      "descartado": 23
+      "disponible": 2,
+      "sin_confirmar": 476,
+      "descartado": 50
     },
     "position": 517,
-    "role": 408,
+    "role": 413,
     "windows": {
       "5": {
         "observed": 528,
         "positional": 517,
-        "role": 408,
+        "role": 413,
         "efficiency": 528,
         "complete": 528
       },
       "10": {
         "observed": 528,
         "positional": 517,
-        "role": 408,
+        "role": 413,
         "efficiency": 528,
         "complete": 528
       },
       "20": {
         "observed": 528,
         "positional": 517,
-        "role": 408,
+        "role": 413,
         "efficiency": 528,
         "complete": 528
       },
       "season": {
         "observed": 528,
         "positional": 517,
-        "role": 408,
+        "role": 413,
         "efficiency": 528,
         "complete": 528
       }
@@ -71,13 +72,13 @@
   "coverage": {
     "COUNT_RECONCILED": 498,
     "PARTIAL": 18,
-    "PENDING": 11,
-    "DISCREPANCY": 1
+    "DISCREPANCY": 1,
+    "PENDING": 11
   },
   "sports": {
+    "INSUFFICIENT_HISTORY": 53,
     "RETROSPECTIVE_MODEL": 430,
     "INCOMPLETE_INPUTS": 15,
-    "INSUFFICIENT_HISTORY": 53,
     "UNVERIFIED_HISTORY": 30
   },
   "dates": {
@@ -90,11 +91,11 @@
   "prospective": {
     "incidents": 0,
     "registered": 808,
-    "unresolved": 681,
-    "dnp": 12,
+    "unresolved": 602,
+    "dnp": 26,
     "cancelled": 0,
     "postponed": 0,
-    "revisions": 1259,
+    "revisions": 1787,
     "rescheduled": {
       "registered": 0,
       "missing_start": 0,
@@ -105,26 +106,26 @@
       "brier": null,
       "by_grade": {}
     },
-    "scored": 101,
+    "scored": 162,
     "metrics": {
-      "brier": 0.02699509486215771,
-      "log_loss": 0.09871571032369339,
-      "auc": 0.9912280701754387,
-      "ece": 0.047842621507058564,
+      "brier": 0.027807031460350753,
+      "log_loss": 0.10077617620065987,
+      "auc": 0.9855263157894737,
+      "ece": 0.03495405732013032,
       "bins": [
         {
           "low": 0.0,
           "high": 0.1,
-          "n": 84,
-          "predicted": 0.023107936072240893,
+          "n": 133,
+          "predicted": 0.020921849699067723,
           "observed": 0.0
         },
         {
           "low": 0.1,
           "high": 0.2,
-          "n": 7,
-          "predicted": 0.14613597840070724,
-          "observed": 0.0
+          "n": 13,
+          "predicted": 0.14138950006319925,
+          "observed": 0.07692307692307693
         },
         {
           "low": 0.2,
@@ -136,9 +137,9 @@
         {
           "low": 0.3,
           "high": 0.4,
-          "n": 3,
-          "predicted": 0.33329705397288006,
-          "observed": 0.6666666666666666
+          "n": 7,
+          "predicted": 0.34463932684489657,
+          "observed": 0.42857142857142855
         },
         {
           "low": 0.4,
@@ -157,16 +158,16 @@
         {
           "low": 0.6,
           "high": 0.7,
-          "n": 3,
-          "predicted": 0.6324206590652466,
-          "observed": 0.6666666666666666
+          "n": 4,
+          "predicted": 0.6376243680715561,
+          "observed": 0.75
         },
         {
           "low": 0.7,
           "high": 0.8,
-          "n": 0,
-          "predicted": null,
-          "observed": null
+          "n": 1,
+          "predicted": 0.760378897190094,
+          "observed": 1.0
         },
         {
           "low": 0.8,
@@ -184,52 +185,54 @@
         }
       ]
     },
-    "brier": 0.026995094862157717,
+    "brier": 0.027807031460350757,
     "by_grade": {
-      "A+": {
-        "n": 1,
+      "C": {
+        "n": 7,
         "dd": 0
+      },
+      "A+": {
+        "n": 3,
+        "dd": 1
       },
       "B": {
-        "n": 59,
-        "dd": 0
-      },
-      "C": {
-        "n": 6,
+        "n": 100,
         "dd": 0
       },
       "A": {
-        "n": 35,
-        "dd": 6
+        "n": 52,
+        "dd": 9
       }
     }
   },
   "availability": {
     "statuses": {
-      "Available": {},
+      "Available": {
+        "NBA": 2
+      },
       "Probable": {},
       "Questionable": {
-        "NBA": 13
+        "NBA": 10
       },
       "Doubtful": {
-        "NBA": 4
+        "NBA": 3
       },
       "Out": {
-        "NBA": 23
+        "NBA": 50
       },
       "Unknown": {
-        "unconfirmed": 488
+        "unconfirmed": 463
       }
     },
-    "verified": 40,
-    "unknown": 488,
+    "verified": 65,
+    "unknown": 463,
     "conflicts": 0,
-    "started": "2026-12-31T21:47:06.634470-05:00",
+    "started": "2027-01-01T15:35:33.996918-05:00",
     "nba": {
       "source": "NBA",
-      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-31_09_45PM.pdf",
-      "published": "2026-12-31T21:45:00-05:00",
-      "queried": "2026-12-31T21:47:06.784706-05:00"
+      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2027-01-01_03_30PM.pdf",
+      "published": "2027-01-01T15:30:00-05:00",
+      "queried": "2027-01-01T15:35:34.150950-05:00"
     },
     "espn_events": [
       "401910235",
@@ -246,7 +249,8 @@
       "401910246",
       "401910247",
       "401910248",
-      "401910249"
+      "401910249",
+      "401910250"
     ],
     "errors": {}
   }
