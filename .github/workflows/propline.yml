@@ -1,0 +1,21 @@
+name: ODDS.1 PropLine
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: propline-audit
+jobs:
+  certify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar acceso NBA DD sin imprimir cuotas
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+        run: python -m data.propline_audit
