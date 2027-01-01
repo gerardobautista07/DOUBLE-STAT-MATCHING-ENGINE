@@ -138,6 +138,9 @@ def register(db, row):
         opponent=game.get("opponent_id"),
         team=game.get("team_id"),
     )
+    if "availability_report" in row:
+        record["availability_report"] = row["availability_report"]
+        record["nba_player_id"] = p.get("nba_player_id")
     return insert_forecast(
         db,
         p["espn_player_id"],
