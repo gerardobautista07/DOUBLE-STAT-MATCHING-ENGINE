@@ -15,7 +15,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Comprobar acceso NBA DD sin imprimir cuotas
+      - name: Restaurar copia verificada y consultar calendario ESPN
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .career/restore
+          cp recovery/latest.json .career/restore/history.json
+          digest=$(jq -er .sha256 recovery/latest.json)
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          gh release download dd-history -p "$digest.xz" -O .career/restore/history.sqlite.xz
+          python -m data.checkpoint restore .career/restore
+          day=$(TZ=America/New_York date +%Y%m%d)
+          curl -fsS --max-time 25 "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=$day" -o scoreboard.json
+      - name: Certificar NBA DD sin imprimir cuotas
         env:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: python -m data.propline_audit
