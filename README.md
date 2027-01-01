@@ -1,5 +1,17 @@
 # Jornada DD integrada
 
+## Lesiones y disponibilidad prepartido
+
+[Validación operativa](reports/Disponibilidad.md) · [Inventario con fuente y horas](reports/operation/jornada.csv) · [Evidencia por jugador y partido](reports/operation/jugadores.jsonl) · [Cobertura de cada fuente](reports/operation/resumen.json)
+
+La jornada conserva las 30 plantillas. En cada ficha, `availability` indica el estado reportado y `probability` estima el DD deportivo **si participa**. La probabilidad de participación permanece nula. Un jugador Out conserva su cálculo condicional si lo tiene y figura como descartado. Una abstención deportiva es independiente del estado de lesiones. Los dos motores calculan sus resultados antes de incorporar el parte.
+
+- Se consulta el [parte oficial NBA](https://www.nba.com/players/injury-report) en PDF mediante `pdftotext` de poppler-utils. Se verifica la hora del encabezado y se vinculan fecha Eastern, equipo, rival, localía y nombre normalizado a una identidad verificada. Se consulta el último cuarto de hora y, si aún no hay PDF, hasta cuatro intervalos anteriores.
+- Para ESPN se cruzan [lesiones](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries) y resumen del encuentro. Se exige igualdad de ID de jugador y equipo, estado y hora, próxima cita programada con los mismos equipos y hora de inicio, y mención explícita de día y rival en el parte. Se limita a 48 horas entre publicación y partido y se descartan entradas con retorno previsto en la fecha del encuentro o antes.
+- Se admiten `Available`, `Probable`, `Questionable`, `Doubtful`, `Out`, `Unknown`. Prevalece el parte NBA específico y se guardan ambas evidencias si existen. La falta de datos, un parte ambiguo, una identidad pendiente o la etiqueta genérica Day-To-Day sin estado explícito dejan la disponibilidad en Unknown. Los fallos de proveedor quedan en el resumen sin bloquear los motores.
+- Además de las dos capturas diarias, Actions comprueba cada hora al minuto 41 UTC si hay encuentros en los siguientes 105 minutos en el último calendario publicado. En ese caso ejecuta Jornada NBA completa. Los horarios de Actions pueden sufrir retrasos. El registro exige captura anterior al inicio y descarta una actualización tardía. Se puede lanzar manualmente con `verify_only=false`.
+- La jornada operativa usa `--ledger reports/ledger --freeze`. Los originales permanecen inmutables. El campo `availability_report` conserva fuente, estado y marcas de publicación y consulta dentro del pronóstico o su revisión. Los registros anteriores a la integración se mantienen en su formato original.
+
 ## H.0.2 · Operación y recuperación de la jornada
 
 [Auditoría del cierre](reports/H0.2.md) · [Inventario y pronósticos](reports/operation/jornada.csv) · [Partidos e identificador de ejecución](reports/operation/evidencia.json) · [Seguimiento](reports/operation/resumen.json)
