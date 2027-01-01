@@ -1,7 +1,9 @@
 {
   "PRUEBA": {
     "at": "2026-12-31T22:11:42.216498-06:00",
+    "confirmed": 1,
+    "parts": 1,
     "run": "53086730693",
-    "status": "RESERVED"
+    "status": "CONFIRMED"
   }
 }
