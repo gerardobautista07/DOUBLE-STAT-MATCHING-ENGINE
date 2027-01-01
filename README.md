@@ -1,20 +1,30 @@
 # Jornada DD integrada
 
+## H.2.4.1-A · Recuperación de la jornada
+
+La jornada conserva los lotes originales del ledger y añade lotes JSONL comprimidos con XZ. Las fichas y el CSV se publican sin pérdida con tamaño y SHA-256 en [el manifiesto](reports/operation/archive.json). Para obtener los originales de esta revisión, ejecuta desde la raíz del repositorio
+
+```sh
+python -m data.operation_report --restore informes/consulta
+```
+
+El destino debe estar vacío o contener la misma captura. Los ejemplos de informes anteriores que leen el JSONL sin comprimir se pueden ejecutar sobre `informes/consulta/jugadores.jsonl`. Cada commit anterior conserva sus archivos en el formato de la época. La publicación distingue una jornada sin próximos encuentros de una con proyecciones. En ambas se conserva el seguimiento prospectivo.
+
 ## H.2.4 · Rotaciones y minutos prepartido
 
-[Consulta y validación](reports/H2.4.md) · [Jornada CSV](reports/operation/jornada.csv) · [Fichas JSONL](reports/operation/jugadores.jsonl) · [Cobertura](reports/operation/resumen.json)
+[Consulta y validación](reports/H2.4.md) · [Jornada CSV](reports/operation/jornada.csv.xz) · [Fichas JSONL](reports/operation/jugadores.jsonl.xz) · [Cobertura](reports/operation/resumen.json)
 
 El bloque `rotation` muestra historial y variación de minutos, roles, compañeros Out, días de descanso y carga previa. `minutos_si_juega` es la mediana ponderada y `min_p10` y `min_p90` delimitan la dispersión histórica. Un rol inferido no acredita una alineación. La disponibilidad permanece separada de la probabilidad DD. Las fechas sin acta y las duraciones desconocidas se identifican en la ficha. Las nuevas variables son descriptivas y el modelo permanece congelado.
 
 ## H.2.3 · Matchup y defensa posicional
 
-[Guía y validación](reports/H2.3.md) · [CSV por jugador](reports/operation/jornada.csv) · [Datos y fuentes](reports/operation/jugadores.jsonl) · [Cobertura](reports/operation/resumen.json)
+[Guía y validación](reports/H2.3.md) · [CSV por jugador](reports/operation/jornada.csv.xz) · [Datos y fuentes](reports/operation/jugadores.jsonl.xz) · [Cobertura](reports/operation/resumen.json)
 
 La jornada añade al informe el contexto del rival después de calcular ambos motores. La columna `grupo` separa disponibles, estados sin confirmar y descartados. La probabilidad se mantiene condicionada a participar. En el CSV, `overall_dd_10` cuenta DD deportivos concedidos en los últimos diez encuentros observados, `overall_games_10` indica cuántos tienen acta utilizable y `estimated_pts_per100_10` mide la eficiencia estimada en `efficiency_games_10` partidos. Se ofrecen también sufijos 5, 20 y season. Los prefijos position, role y same_location distinguen la posición publicada agrupada, el rol inferido y la localía del defensor. Los valores ausentes permanecen vacíos.
 
 ## Lesiones y disponibilidad prepartido
 
-[Validación operativa](reports/Disponibilidad.md) · [Inventario con fuente y horas](reports/operation/jornada.csv) · [Evidencia por jugador y partido](reports/operation/jugadores.jsonl) · [Cobertura de cada fuente](reports/operation/resumen.json)
+[Validación operativa](reports/Disponibilidad.md) · [Inventario con fuente y horas](reports/operation/jornada.csv.xz) · [Evidencia por jugador y partido](reports/operation/jugadores.jsonl.xz) · [Cobertura de cada fuente](reports/operation/resumen.json)
 
 La jornada conserva las 30 plantillas. En cada ficha, `availability` indica el estado reportado y `probability` estima el DD deportivo **si participa**. La probabilidad de participación permanece nula. Un jugador Out conserva su cálculo condicional si lo tiene y figura como descartado. Una abstención deportiva es independiente del estado de lesiones. Los dos motores calculan sus resultados antes de incorporar el parte.
 
@@ -26,7 +36,7 @@ La jornada conserva las 30 plantillas. En cada ficha, `availability` indica el e
 
 ## H.0.2 · Operación y recuperación de la jornada
 
-[Auditoría del cierre](reports/H0.2.md) · [Inventario y pronósticos](reports/operation/jornada.csv) · [Partidos e identificador de ejecución](reports/operation/evidencia.json) · [Seguimiento](reports/operation/resumen.json)
+[Auditoría del cierre](reports/H0.2.md) · [Inventario y pronósticos](reports/operation/jornada.csv.xz) · [Partidos e identificador de ejecución](reports/operation/evidencia.json) · [Seguimiento](reports/operation/resumen.json)
 
 En GitHub Actions ejecutar **Jornada NBA** en `main` con `verify_only=false`. La jornada captura las 30 plantillas y horarios de ESPN, actualiza el histórico hoopR y consulta actas ESPN para cerrar pronósticos. Las fichas NBA y el contraste independiente de NBA CDN pueden faltar. En ese caso se conserva el estado de la fuente. Solo se reutilizan vínculos NBA verificados con el mismo ID ESPN, nombre normalizado, nacimiento y equipo. El archivo de Kaggle sigue disponible para auditorías históricas y deja de ser requisito diario.
 

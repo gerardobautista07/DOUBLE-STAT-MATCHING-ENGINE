@@ -89,20 +89,22 @@ jobs:
       - name: Lector de partes PDF de la NBA
         run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils) || echo "::warning::Sin lector PDF, se mantiene ESPN"
       - name: Informe DD y seguimiento prospectivo
+        id: report
         run: |
           python -m data.sports_inputs
           python -m data.cdn_contrast
           python -m engine.universal --model models/2026-12-30 --ledger reports/ledger --freeze
           python -m data.operation_report
+          echo "slate=$(jq -er .slate reports/operation/evidencia.json)" >> "$GITHUB_OUTPUT"
           cat informes/universal/resumen.json >> "$GITHUB_STEP_SUMMARY"
       - name: Conservar registros nuevos en main
         run: |
+          git pull --ff-only origin main
           git add -- reports/ledger reports/operation
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "DD: archivar pronósticos y resultados"
-            git pull --rebase origin main
             git push origin HEAD:main
           fi
       - uses: actions/upload-artifact@v4
@@ -114,21 +116,23 @@ jobs:
         with:
           name: cobertura
           path: informes/
-      - run: python -m engine.outlook
-      - run: cat proyecciones.md >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.report.outputs.slate == 'UPCOMING'
+        run: python -m engine.outlook
+      - if: steps.report.outputs.slate == 'UPCOMING'
+        run: cat proyecciones.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && hashFiles('proyecciones.md') != ''
         with:
           name: proyecciones
           path: |
             proyecciones.json
             proyecciones.md
-      - if: always() && hashFiles('informes/cobertura.json') != ''
+      - if: always() && steps.report.outputs.slate == 'UPCOMING'
         run: python -m engine.daily --sqlite
       - if: always() && hashFiles('jornada.md') != ''
         run: cat jornada.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && hashFiles('jornada.md') != ''
         with:
           name: jornada
           path: |
@@ -143,9 +147,14 @@ jobs:
           digest=$(jq -er .sha256 .career/save/history.json)
           mv .career/save/history.sqlite.xz ".career/save/$digest.xz"
           gh release view dd-history >/dev/null || gh release create dd-history --target "$GITHUB_SHA" --latest=false --title "Historial SQLite DD" --notes "Copias operativas. El manifiesto de main identifica la versión vigente."
-          gh release upload dd-history ".career/save/$digest.xz"
+          if ! gh release download dd-history -p "$digest.xz" -O .career/save/existing.xz; then
+            gh release upload dd-history ".career/save/$digest.xz"
+          else
+            cmp ".career/save/$digest.xz" .career/save/existing.xz
+          fi
           cp .career/save/history.json recovery/latest.json
+          git pull --ff-only origin main
           git add recovery/latest.json
+          if git diff --cached --quiet; then exit 0; fi
           git commit -m "DD: identificar copia SQLite verificada de la jornada $GITHUB_RUN_ID"
-          git pull --rebase origin main
           git push origin HEAD:main

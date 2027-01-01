@@ -4,13 +4,66 @@ from collections import Counter
 from data.matchup import group
 from datetime import datetime, timezone
 import gzip
+import hashlib
+import lzma
+from tempfile import TemporaryDirectory
 import json
 import os
 from pathlib import Path
 import shutil
 
+LARGE = ("jornada.csv", "jugadores.jsonl")
+
+
+def restore(folder, dest):
+    """Reconstruct exact report bytes without replacing a divergent local copy."""
+    manifest = json.loads((folder / "archive.json").read_text())
+    dest.mkdir(parents=True, exist_ok=True)
+    raw = {}
+    for name in LARGE:
+        data = lzma.decompress((folder / (name + ".xz")).read_bytes())
+        if fingerprint(data) != manifest[name]:
+            raise ValueError(f"Invalid report: {name}")
+        if (dest / name).exists() and (dest / name).read_bytes() != data:
+            raise FileExistsError(dest / name)
+        raw[name] = data
+    for name, data in raw.items():
+        if not (dest / name).exists():
+            with (dest / name).open("xb") as stream:
+                stream.write(data)
+
+
+def fingerprint(data):
+    return dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+
+
+def compact(folder):
+    manifest = {}
+    with TemporaryDirectory(dir=folder) as tmp:
+        staging = Path(tmp)
+        for name in LARGE:
+            raw = (folder / name).read_bytes()
+            manifest[name] = fingerprint(raw)
+            (staging / (name + ".xz")).write_bytes(lzma.compress(raw, preset=5))
+        (staging / "archive.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        restore(staging, folder)
+        for path in staging.iterdir():
+            path.replace(folder / path.name)
+    for name in LARGE:
+        (folder / name).unlink()
+
 
 def publish(folder=Path("informes"), out=Path("reports/operation")):
+    out.mkdir(exist_ok=True, parents=True)
+    with TemporaryDirectory(dir=out) as tmp:
+        staging = Path(tmp)
+        generate(folder, staging)
+        compact(staging)
+        for path in staging.iterdir():
+            path.replace(out / path.name)
+
+
+def generate(folder, out):
     out.mkdir(exist_ok=True, parents=True)
     for name in (
         "cobertura.json",
@@ -88,9 +141,10 @@ def publish(folder=Path("informes"), out=Path("reports/operation")):
         or coverage["espn_teams"] != 30
     ):
         raise ValueError("Roster mismatch")
-    if not future or not scored or not links:
+    if future and (not scored or not links):
         raise ValueError("No verifiable future slate or missing engine output")
     meta = dict(
+        slate="UPCOMING" if future else "NO_FUTURE_GAMES",
         run=os.getenv("GITHUB_RUN_ID"),
         commit=os.getenv("GITHUB_SHA"),
         checked=stamp.isoformat(),
@@ -105,4 +159,13 @@ def publish(folder=Path("informes"), out=Path("reports/operation")):
 
 
 if __name__ == "__main__":
-    publish()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--restore", type=Path)
+    parser.add_argument("--source", type=Path, default=Path("reports/operation"))
+    args = parser.parse_args()
+    if args.restore:
+        restore(args.source, args.restore)
+    else:
+        publish(out=args.source)
