@@ -124,14 +124,20 @@ def parts(text):
     chunks = []
     current = ""
     size = 0
-    for char in text:
-        units = 2 if ord(char) > 65535 else 1
-        if size + units > 4050:
+    for line in text.splitlines(keepends=True):
+        units = len(line.encode("utf-16-le")) // 2
+        if current and size + units > 4050:
             chunks.append(current)
             current = ""
             size = 0
-        current += char
-        size += units
+        for char in line:
+            units = 2 if ord(char) > 65535 else 1
+            if size + units > 4050:
+                chunks.append(current)
+                current = ""
+                size = 0
+            current += char
+            size += units
     chunks.append(current)
     return [f"[{i}/{len(chunks)}]\n{chunk}" for i, chunk in enumerate(chunks, 1)]
 
@@ -307,19 +313,17 @@ def gate(meta, mode):
     if mode == "test":
         return
     stamp = now()
+    day = stamp.astimezone(EAST).date().isoformat()
     due = mode == "audit"
-    for game in meta["fixtures"].values():
-        if due:
-            break
-        if not game.get("scheduled_at"):
-            continue
-        if game["game_date"] != stamp.astimezone(EAST).date().isoformat():
-            continue
-        try:
-            tip = verify(game)
-            due = bool(tip and window(now(), tip))
-        except Exception:
-            print("::warning::Horario ESPN sin verificar", game["game_id"])
+    if not due and any(g.get("game_date") == day for g in meta["fixtures"].values()):
+        # One inexpensive scoreboard read. Both sources are checked again before delivery.
+        board = request(ESPN + "scoreboard?dates=" + day.replace("-", ""))
+        due = any(
+            event["id"] in meta["fixtures"]
+            and event["status"]["type"]["state"] == "pre"
+            and window(stamp, parse(event["date"]))
+            for event in board["events"]
+        )
     if due:
         run = meta["run"]
         if not run.isdecimal():
@@ -331,8 +335,10 @@ def gate(meta, mode):
 def candidates(meta):
     db = sqlite3.connect(":memory:")
     db.execute("PRAGMA foreign_keys=ON")
-    if sync_ledger(db, Path("reports/ledger")):
+    if not Path("reports/ledger").is_dir() or sync_ledger(db, Path("reports/ledger")):
         raise ValueError("Divergent ledger")
+    if not db.execute("SELECT 1 FROM frozen_dd LIMIT 1").fetchone():
+        raise ValueError("Empty ledger")
     groups = {}
     seen = set()
     with gzip.open("universal/jugadores.jsonl.gz", "rt") as stream:
@@ -344,6 +350,14 @@ def candidates(meta):
                 continue
             event = g["game_id"]
             pid = player["espn_player_id"]
+            fixture = meta["fixtures"][event]
+            if (
+                fixture["game_date"] != g["game_date"]
+                or parse(fixture["scheduled_at"]) != parse(g["scheduled_at"])
+                or {fixture["team_id"], fixture["opponent_id"]}
+                != {g["team_id"], g["opponent_id"]}
+            ):
+                raise ValueError("Fixture mismatch")
             if (event, pid) in seen:
                 raise ValueError("Duplicate candidate")
             seen.add((event, pid))
@@ -355,10 +369,13 @@ def candidates(meta):
 
 
 def deliver(entry, text, guard, post=send, pause=time.sleep):
-    chunks = parts(text)
+    if not guard():
+        entry["status"] = "STOPPED"
+        return
+    chunks = parts(text() if callable(text) else text)
     entry.update(parts=len(chunks), confirmed=0)
-    for chunk in chunks:
-        if not guard():
+    for i, chunk in enumerate(chunks):
+        if i and not guard():
             entry["status"] = "STOPPED"
             return
         entry["status"] = post(chunk)
@@ -370,6 +387,8 @@ def deliver(entry, text, guard, post=send, pause=time.sleep):
 
 def dispatch(event, rows, store=Journal):
     game = rows[0]["player"]["next_game"]
+    if game["game_date"] != now().astimezone(EAST).date().isoformat():
+        return True
     tip = verify(game)
     if not tip or not window(now(), tip):
         return True
@@ -388,7 +407,7 @@ def dispatch(event, rows, store=Journal):
                 return verify(row["player"]["next_game"]) == tip and window(now(), tip)
 
             try:
-                deliver(entry, message(row, now(), tip), guard)
+                deliver(entry, lambda: message(row, now(), tip), guard)
             except Exception:
                 entry["status"] = "CHECK_FAILED"
             print(event, pid, entry["status"])

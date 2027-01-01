@@ -24,7 +24,8 @@ jobs:
     env:
       MODE: ${{ inputs.mode || 'live' }}
     steps:
-      - uses: actions/checkout@v4
+      - id: snapshot
+        uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
@@ -33,9 +34,16 @@ jobs:
             /data/telegram_dd.py
             /data/prospective.py
             /reports/operation/evidencia.json
-            /reports/ledger/
       - id: gate
         run: python3 -m data.telegram_dd gate
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.artifact != ''
+        with:
+          ref: ${{ steps.snapshot.outputs.commit }}
+          path: capture
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /reports/ledger/
       - uses: actions/download-artifact@v4
         if: steps.gate.outputs.artifact != ''
         with:
@@ -44,7 +52,9 @@ jobs:
           run-id: ${{ steps.gate.outputs.artifact }}
           path: ${{ runner.temp }}/published
       - if: steps.gate.outputs.artifact != ''
-        run: ln -s "$RUNNER_TEMP/published/universal" universal
+        run: |
+          ln -s "$RUNNER_TEMP/published/universal" universal
+          ln -s "$PWD/capture/reports/ledger" reports/ledger
       - if: env.MODE == 'audit'
         run: python3 -m data.telegram_dd audit
       - if: env.MODE == 'test' || (env.MODE == 'live' && steps.gate.outputs.artifact != '')
