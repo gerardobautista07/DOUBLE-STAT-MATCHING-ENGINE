@@ -1,5 +1,11 @@
 name: ODDS.1 PropLine
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Comparar dos capturas y listado de partidos (3 peticiones en total)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: propline-audit
@@ -27,7 +33,8 @@ jobs:
           python -m data.checkpoint restore .career/restore
           day=$(TZ=America/New_York date +%Y%m%d)
           curl -fsS --max-time 25 "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=$day" -o scoreboard.json
-      - name: Certificar NBA DD sin imprimir cuotas
+      - name: Certificar NBA DD con resultados agregados
         env:
+          COMPARE: ${{ inputs.repeat }}
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
         run: python -m data.propline_audit

@@ -225,6 +225,9 @@ def audit(events, games, roster, stamp):
     matches = set()
     ages = []
     raw_games = set()
+    flags_by_book = defaultdict(Counter)
+    prices = defaultdict(list)
+    exact_books = Counter()
     for event, book, market, item in selections(events):
         match = fixture(event, games)
         if not match:
@@ -251,6 +254,10 @@ def audit(events, games, roster, stamp):
             counts["name_variant"] += 1
         errs = quality(market, item, stamp)
         counts.update(errs)
+        if errs:
+            flags_by_book[book].update(errs)
+        if item.get("price_decimal") is not None:
+            exact_books[book] += 1
         if "time_unknown" not in errs:
             ages.append((stamp - instant(item["last_seen_at"])).total_seconds())
         if direction:
@@ -270,6 +277,9 @@ def audit(events, games, roster, stamp):
         if errs:
             continue
         valid[gid, book, pid].add(direction)
+        prices["all"].append(item["price"])
+        if book == "fanduel":
+            prices[book].append(item["price"])
         sample[key] = (item["last_seen_at"], item["price"])
 
     def summary(table):
@@ -305,6 +315,22 @@ def audit(events, games, roster, stamp):
                 g: summary({k: v for k, v in offered.items() if k[0] == g})
                 for g, _, _ in games.values()
             }
+        ),
+    )
+    print(
+        "DETAIL",
+        json.dumps(
+            dict(
+                issues=flags_by_book,
+                native_decimal=exact_books,
+                ranges={
+                    k: dict(
+                        american=[min(v), max(v)],
+                        converted=[decimal(min(v)), decimal(max(v))],
+                    )
+                    for k, v in prices.items()
+                },
+            )
         ),
     )
     return sample
@@ -344,7 +370,18 @@ def run():
             """SELECT count(*), sum(g.dd!=s.dd),sum(g.dd=1 AND s.dd=0) FROM effective_player_games g JOIN sports_dd s USING(espn_player_id,event_id) WHERE s.dd IS NOT NULL"""
         ).fetchone(),
     )
+    print(
+        "DISAGREEMENT",
+        db.execute("""SELECT g.event_id,g.espn_player_id,g.game_date,s.pts,s.reb,s.ast
+        FROM effective_player_games g JOIN sports_dd s USING(espn_player_id,event_id)
+        WHERE g.dd!=s.dd ORDER BY g.game_date LIMIT 1""").fetchone(),
+    )
     db.close()
+    if os.getenv("COMPARE") != "true":
+        events = read_api(BULK)
+        shape(events)
+        audit(events, games, roster, datetime.now(timezone.utc))
+        return
     listed = read_api("events")
     print(
         "LISTED", len(listed), len({m[0] for e in listed if (m := fixture(e, games))})
