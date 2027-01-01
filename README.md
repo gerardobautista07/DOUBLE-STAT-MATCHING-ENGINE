@@ -1,5 +1,17 @@
 # Jornada DD integrada
 
+## Telegram · señales individuales prepartido
+
+[Workflow independiente](.github/workflows/telegram.yml) · [Evidencia y límites](reports/Telegram-DD.md)
+
+Telegram queda autorizado únicamente para notificaciones individuales DD prepartido y una prueba identificada. No hay resumen diario. La hora de envío y el inicio se muestran en America/Mexico_City. Se consulta cada cinco minutos con objetivo de 20 minutos antes del encuentro. GitHub Actions puede retrasar u omitir ejecuciones. Una ventana perdida nunca se recupera tras el inicio.
+
+La selección lee las clasificaciones publicadas S, A+ y A. Prioriza la estructura de cada convergencia y después la probabilidad condicionada a jugar. No hay cupo. Out queda excluido. Unknown no confirma disponibilidad. La gematría describe coincidencias sin valor predictivo demostrado.
+
+En Actions, Telegram DD prepartido ofrece `audit` para comprobar la publicación sin enviar, `live` para respetar la misma ventana que el cron y `test` para la única PRUEBA, ya consumida. Solo el paso de envío recibe los secretos de repositorio `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`. Nunca incluir valores en archivos ni logs. Para detener envíos, desactivar únicamente este workflow.
+
+El registro independiente se guarda en `reports/notifications/<game_id>.json` por identificador ESPN del jugador. No borrar ni reiniciar reservas. Ante RESERVED persistente, UNCERTAIN, CHECK_FAILED, STOPPED o REJECTED, revisar el run registrado y el chat. No hay reenvío automático. CONFIRMED acredita la aceptación de todas las partes por la API.
+
 ## H.2.4.2 · Operación y vigilancia
 
 [Enmienda publicada](reports/H2.4.2-amendment.md) · [Vigilancia operativa](.github/workflows/watchdog.yml) · [Validación](reports/H2.4.2.md)
