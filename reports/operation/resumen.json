@@ -3,6 +3,45 @@
   "metadata_observed_at": null,
   "cutoff": "2026-12-30",
   "roster": 528,
+  "matchup": {
+    "groups": {
+      "disponible": 3,
+      "sin_confirmar": 480,
+      "descartado": 45
+    },
+    "position": 517,
+    "role": 408,
+    "windows": {
+      "5": {
+        "observed": 528,
+        "positional": 517,
+        "role": 408,
+        "efficiency": 528,
+        "complete": 528
+      },
+      "10": {
+        "observed": 528,
+        "positional": 517,
+        "role": 408,
+        "efficiency": 528,
+        "complete": 528
+      },
+      "20": {
+        "observed": 528,
+        "positional": 517,
+        "role": 408,
+        "efficiency": 528,
+        "complete": 528
+      },
+      "season": {
+        "observed": 528,
+        "positional": 517,
+        "role": 408,
+        "efficiency": 528,
+        "complete": 528
+      }
+    }
+  },
   "evaluated": 430,
   "coverage": {
     "COUNT_RECONCILED": 498,
@@ -30,7 +69,7 @@
     "dnp": 12,
     "cancelled": 0,
     "postponed": 0,
-    "revisions": 994,
+    "revisions": 1062,
     "rescheduled": {
       "registered": 0,
       "missing_start": 0,
@@ -122,20 +161,20 @@
     },
     "brier": 0.028298523197560498,
     "by_grade": {
-      "A": {
-        "n": 29,
-        "dd": 6
-      },
-      "B": {
-        "n": 45,
+      "A+": {
+        "n": 1,
         "dd": 0
       },
       "C": {
         "n": 3,
         "dd": 0
       },
-      "A+": {
-        "n": 1,
+      "A": {
+        "n": 29,
+        "dd": 6
+      },
+      "B": {
+        "n": 45,
         "dd": 0
       }
     }
@@ -149,27 +188,27 @@
         "NBA": 1
       },
       "Questionable": {
-        "NBA": 14
+        "NBA": 15
       },
       "Doubtful": {
-        "NBA": 3
+        "NBA": 4
       },
       "Out": {
-        "NBA": 43
+        "NBA": 45
       },
       "Unknown": {
-        "unconfirmed": 464
+        "unconfirmed": 460
       }
     },
-    "verified": 64,
-    "unknown": 464,
+    "verified": 68,
+    "unknown": 460,
     "conflicts": 0,
-    "started": "2026-12-31T19:10:10.139517-05:00",
+    "started": "2026-12-31T19:32:35.927629-05:00",
     "nba": {
       "source": "NBA",
-      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-31_07_00PM.pdf",
-      "published": "2026-12-31T19:00:00-05:00",
-      "queried": "2026-12-31T19:10:10.385005-05:00"
+      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-31_07_30PM.pdf",
+      "published": "2026-12-31T19:30:00-05:00",
+      "queried": "2026-12-31T19:32:36.103229-05:00"
     },
     "espn_events": [
       "401910232",
@@ -183,7 +222,8 @@
       "401910240",
       "401910241",
       "401910242",
-      "401910243"
+      "401910243",
+      "401910245"
     ],
     "errors": {}
   }
