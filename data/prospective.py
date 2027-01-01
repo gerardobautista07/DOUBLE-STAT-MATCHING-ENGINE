@@ -3,6 +3,9 @@
 from datetime import datetime, datetime as Timestamp
 from zoneinfo import ZoneInfo
 import json
+import lzma
+import os
+from tempfile import TemporaryDirectory
 
 EAST = ZoneInfo("America/New_York")
 
@@ -80,20 +83,54 @@ def record_start(db, event, day, stamp, source, now):
     )
 
 
-def stale_fixture(db, event, day):
-    """Only a provider observation can supersede a confirmed reschedule."""
-    last = latest_change(db, event)
-    if not last:
+def rejected_date(db, event, day, source, now, reason="UNVERIFIED_DATE"):
+    original = db.execute(
+        "SELECT day FROM frozen_dd WHERE event=? ORDER BY created,rowid LIMIT 1",
+        (event,),
+    ).fetchone()
+    if not original:
         return False
-    if last[0] == "POSTPONED":
-        return bool(
-            db.execute(
-                """SELECT 1 FROM dd_schedule WHERE event=?
-            AND ? IN (original_day,previous_day,day)""",
-                (event, day),
-            ).fetchone()
-        )
-    return last[0] == "CANCELLED" or last[1] != day
+    last = latest_change(db, event)
+    expected = last[1] if last else original[0]
+    if not stale_fixture(db, event, day):
+        return False
+    db.execute(
+        "INSERT OR IGNORE INTO dd_incidents VALUES(?,?,?,?,?,?,?,?)",
+        (
+            event,
+            last[3] if last else 0,
+            original[0],
+            expected,
+            str(day),
+            reason,
+            str(source),
+            now.isoformat(),
+        ),
+    )
+    return True
+
+
+def comparable(record):
+    # Query time alone does not change the forecast or the published injury report.
+    report = record.get("availability_report")
+    if not report:
+        return record
+    evidence = [
+        {k: v for k, v in item.items() if k not in ("queried", "index_queried")}
+        for item in report.get("evidence", [])
+    ]
+    return dict(record, availability_report=dict(report, evidence=evidence))
+
+
+def stale_fixture(db, event, day):
+    last = latest_change(db, event)
+    if last:
+        return last[0] != "RESCHEDULED" or last[1] != day
+    return bool(
+        db.execute(
+            "SELECT 1 FROM frozen_dd WHERE event=? AND day!=? LIMIT 1", (event, day)
+        ).fetchone()
+    )
 
 
 def register(db, row):
@@ -103,24 +140,12 @@ def register(db, row):
     if not game.get("game_id") or not p["espn_player_id"]:
         return False
     schema(db)
-    if stale_fixture(db, game["game_id"], game["game_date"]):
-        return False
     source = game.get("source") or "ESPN scoreboard"
     reason = game.get("reason") or game.get("reschedule_reason")
+    if rejected_date(db, game["game_id"], game.get("game_date"), source, now):
+        row.setdefault("warnings", []).append("UNVERIFIED_SCHEDULE_CHANGE")
+        return False
     if not pregame(now, p["cutoff"], game["game_date"], game.get("scheduled_at")):
-        # The move is audit evidence even when it is too late for a revision.
-        if not db.execute(
-            "SELECT 1 FROM dd_results WHERE event=?", (game["game_id"],)
-        ).fetchone():
-            observe(
-                db,
-                game["game_id"],
-                game["game_date"],
-                "RESCHEDULED",
-                source,
-                now,
-                reason,
-            )
         return False
     record = dict(
         sports=row["sports"],
@@ -162,7 +187,13 @@ def insert_forecast(db, player, event, day, created, record):
     ):
         raise ValueError("Invalid archived timestamp")
     args = (player, event, day, created, json.dumps(record, allow_nan=False))
-    if stale_fixture(db, event, day):
+    if rejected_date(
+        db,
+        event,
+        day,
+        record.get("schedule_source") or "forecast",
+        Timestamp.fromisoformat(created),
+    ):
         return False
     original = db.execute(
         "SELECT day,created,payload FROM frozen_dd WHERE player=? AND event=?", args[:2]
@@ -175,17 +206,7 @@ def insert_forecast(db, player, event, day, created, record):
         (event, event),
     ).fetchone():
         return False
-    change = observe(
-        db,
-        event,
-        day,
-        "RESCHEDULED",
-        record.get("schedule_source") or "forecast",
-        instant,
-        record.get("schedule_reason"),
-    )
-    if change and change[0] == "CANCELLED":
-        return False
+    change = latest_change(db, event)
     if original is None:
         db.execute("INSERT INTO frozen_dd VALUES (?,?,?,?,?)", args)
         return True
@@ -196,7 +217,7 @@ def insert_forecast(db, player, event, day, created, record):
     prior = latest or original
     if (
         prior[0] != day
-        or json.loads(prior[2]) != record
+        or comparable(json.loads(prior[2])) != comparable(record)
         or (
             change
             and Timestamp.fromisoformat(prior[1]) < Timestamp.fromisoformat(change[2])
@@ -326,6 +347,7 @@ def followup(db):
             (record["sports"]["probability"], label, record["grade"])
         )
     return dict(
+        incidents=db.execute("SELECT count(*) FROM dd_incidents").fetchone()[0],
         registered=registered,
         unresolved=unresolved,
         dnp=dnp,
@@ -343,7 +365,14 @@ def followup(db):
     )
 
 
-TABLES = ("frozen_dd", "dd_revisions", "dd_results", "dd_schedule", "dd_starts")
+TABLES = (
+    "frozen_dd",
+    "dd_revisions",
+    "dd_results",
+    "dd_schedule",
+    "dd_starts",
+    "dd_incidents",
+)
 
 
 def schema(db):
@@ -375,6 +404,11 @@ def schema(db):
     db.execute("""CREATE TABLE IF NOT EXISTS dd_starts(
         event TEXT PRIMARY KEY,day TEXT NOT NULL,start TEXT NOT NULL,
         source TEXT NOT NULL,detected TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS dd_incidents(
+        event TEXT NOT NULL, seq INTEGER NOT NULL, original_day TEXT NOT NULL,
+        expected_day TEXT, proposed_day TEXT NOT NULL, reason TEXT NOT NULL,
+        source TEXT NOT NULL, detected TEXT NOT NULL,
+        PRIMARY KEY(event,seq,proposed_day,reason,source))""")
     for table in TABLES:
         for action in ("UPDATE", "DELETE"):
             db.execute(
@@ -468,6 +502,34 @@ def inspect_summary(db, box, event, players, url, now):
             "STATUS_POSTPONED": "POSTPONED",
         }.get(name, "CANCELLED")
         day = timestamp_day(game["date"]) if state == "RESCHEDULED" else None
+        if day:
+            from data.history_batch import season_context, COMPETITIONS
+            from data.season_calendar import in_season
+
+            year, kind = season_context(header)
+            sides = {
+                c["homeAway"].upper(): str(c["team"]["id"]) for c in game["competitors"]
+            }
+            if (
+                str(game.get("id")) != event
+                or len(game["competitors"]) != 2
+                or set(sides) != {"HOME", "AWAY"}
+                or kind not in COMPETITIONS
+                or not in_season(day, year, COMPETITIONS[kind])
+                or status.get("completed")
+                or Timestamp.fromisoformat(game["date"].replace("Z", "+00:00")) <= now
+                or not all(
+                    {p["team"], p["opponent"]} == teams
+                    and (not p.get("season") or p["season"] == year)
+                    and (
+                        not p.get("competition")
+                        or p["competition"] == COMPETITIONS[kind]
+                    )
+                    and (not p.get("location") or sides.get(p["location"]) == p["team"])
+                    for p in players.values()
+                )
+            ):
+                raise ValueError("Unverified scheduled fixture")
         observe(db, event, day, state, url, now, reason or status.get("detail"))
         return None
     ctx = event_context(header)
@@ -533,6 +595,7 @@ def explicit_results(db, fetch):
         pending.setdefault(event, {})[aid] = (settled, json.loads(raw))
     errors = {}
     for event, players in pending.items():
+        box = None
         url = BASE + "/summary?event=" + event
         try:
             box = fetch(url)
@@ -597,6 +660,14 @@ def explicit_results(db, fetch):
                         )
         except Exception as exc:
             errors[event] = str(exc)
+            try:
+                from data.history_batch import timestamp_day
+
+                proposed = box["header"]["competitions"][0]["date"]
+                day = timestamp_day(proposed)
+            except (TypeError, KeyError, ValueError, IndexError, AttributeError):
+                continue
+            rejected_date(db, event, day, url, now, "PROVIDER_MISMATCH")
     return errors
 
 
@@ -613,15 +684,17 @@ def sync_ledger(db, folder, write=False):
 
     archived = set()
     with db:
-        for path in sorted(folder.glob("*.jsonl")):
-            with path.open() as stream:
+        paths = sorted([*folder.glob("*.jsonl"), *folder.glob("*.jsonl.xz")])
+        for path in paths:
+            opener = lzma.open if path.suffix == ".xz" else open
+            with opener(path, "rt", encoding="utf8") as stream:
                 for line in stream:
                     table, *values = json.loads(line)
                     if table not in tables:
                         raise ValueError("Unknown ledger table")
                     if table in ("frozen_dd", "dd_revisions"):
                         player, event, day, stamp, raw = values
-                        if not pregame(
+                        if not Timestamp.fromisoformat(stamp).tzinfo or not pregame(
                             Timestamp.fromisoformat(stamp).astimezone(EAST),
                             json.loads(raw)["cutoff"],
                             day,
@@ -632,7 +705,10 @@ def sync_ledger(db, folder, write=False):
                     db.execute(
                         f"INSERT OR IGNORE INTO {table} VALUES({placeholders})", values
                     )
-                    archived.add(encode(table, values))
+                    entry = encode(table, values)
+                    if entry in archived:
+                        raise ValueError("Duplicate ledger entry")
+                    archived.add(entry)
         current = [
             encode(t, row)
             for t in tables
@@ -643,7 +719,17 @@ def sync_ledger(db, folder, write=False):
     new = [line for line in current if line not in archived]
     if write and new:
         folder.mkdir(exist_ok=True, parents=True)
-        name = datetime.now(EAST).strftime("%Y%m%dT%H%M%S%f") + ".jsonl"
-        with (folder / name).open("x") as stream:
-            stream.write("\n".join(new) + "\n")
+        stamp = datetime.now(EAST).strftime("%Y%m%dT%H%M%S%f")
+        # Even a repeated clock reading or DST rollback must follow prior batches.
+        last = paths[-1].name.split(".")[0] if paths else ""
+        if stamp <= last:
+            base, _, suffix = last.partition("_")
+            stamp = f"{base}_{int(suffix or 0)+1:06d}"
+        raw = ("\n".join(new) + "\n").encode()
+        with TemporaryDirectory(dir=folder) as tmp:
+            pending = Path(tmp) / "batch"
+            pending.write_bytes(lzma.compress(raw, preset=3))
+            if lzma.decompress(pending.read_bytes()) != raw:
+                raise ValueError("Ledger compression mismatch")
+            os.link(pending, folder / (stamp + ".jsonl.xz"))
     return len(new)

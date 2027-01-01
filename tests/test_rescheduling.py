@@ -66,8 +66,14 @@ class Rescheduling(unittest.TestCase):
             reason="snow",
             source="fixture",
         )
+        self.confirm()
         self.row.update(grade="B", sports=dict(probability=0.9))
         self.assertFalse(register(self.db, self.row))
+
+    def confirm(self):
+        scheduled = self.summary("SCHEDULED", False)
+        scheduled["header"]["competitions"][0]["reason"] = "snow"
+        self.assertEqual(explicit_results(self.db, lambda url: scheduled), {})
 
     def summary(self, status="FINAL", start=True):
         game = dict(
@@ -144,7 +150,7 @@ class Rescheduling(unittest.TestCase):
                 "2026-12-27",
                 "2026-12-29",
                 "snow",
-                "fixture",
+                "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=g",
                 "2026-12-28T12:00:00-05:00",
             ),
         )
@@ -223,6 +229,7 @@ class Rescheduling(unittest.TestCase):
         )
 
     def test_move_back_to_original_date_requires_new_revision(self):
+        self.confirm()
         self.game.update(game_date="2026-12-29")
         register(self.db, self.row)
         self.at(26, 15)
@@ -274,7 +281,8 @@ class Rescheduling(unittest.TestCase):
         self.game.update(game_date="2026-12-29", scheduled_at="2026-12-30T01:00:00Z")
         self.assertFalse(register(self.db, self.row))
         summary = followup(self.db)
-        self.assertEqual(summary["rescheduled"]["registered"], 1)
+        self.assertEqual(summary["rescheduled"]["registered"], 0)
+        self.assertEqual(summary["incidents"], 1)
         self.assertEqual(summary["revisions"], 0)
 
     def test_stale_snapshot_cannot_reopen_postponement(self):
@@ -301,6 +309,7 @@ class Rescheduling(unittest.TestCase):
             self.db = restored
             self.game.update(game_date="2026-12-27")
             self.assertFalse(register(restored, self.row))
+            self.assertEqual(sync_ledger(restored, folder, True), 1)
             self.assertEqual(sync_ledger(restored, folder, True), 0)
             result = self.fetch()
             self.assertEqual(result["scored"], 0)
@@ -325,3 +334,46 @@ class Rescheduling(unittest.TestCase):
         group = self.fetch()["rescheduled"]
         self.assertEqual(group["scored"], 2)
         self.assertAlmostEqual(group["brier"], 0.41)
+
+    def test_rejected_claim_is_idempotent_and_other_events_continue(self):
+        original = tuple(self.db.execute("SELECT * FROM frozen_dd").fetchone())
+        self.game.update(
+            game_date="2026-12-29",
+            source="ESPN scoreboard",
+            scheduled_at="2026-12-30T01:00:00Z",
+        )
+        for _ in range(2):
+            self.assertFalse(register(self.db, self.row))
+        self.assertEqual(
+            tuple(self.db.execute("SELECT * FROM frozen_dd").fetchone()), original
+        )
+        self.assertEqual(followup(self.db)["incidents"], 1)
+        self.assertEqual(followup(self.db)["revisions"], 0)
+        self.assertFalse(self.db.execute("SELECT * FROM dd_schedule").fetchall())
+        self.game.update(game_id="unrelated")
+        self.assertTrue(register(self.db, self.row))
+        self.assertEqual(followup(self.db)["registered"], 2)
+
+    def test_provider_wrong_season_or_venue_cannot_authorize_move(self):
+        for field in ("season", "venue"):
+            box = self.summary("SCHEDULED", False)
+            if field == "season":
+                box["header"]["season"]["year"] = 2026
+            else:
+                box["header"]["competitions"][0]["competitors"][0]["homeAway"] = "away"
+            self.assertIn("g", explicit_results(self.db, lambda url: box))
+        self.assertEqual(followup(self.db)["incidents"], 1)
+        self.assertIsNone(self.db.execute("SELECT * FROM dd_schedule").fetchone())
+
+    def test_requery_same_evidence_not_a_revision(self):
+        evidence = dict(source="NBA", published="first", queried="one", raw="Out")
+        self.row["availability_report"] = dict(status="Out", evidence=[evidence])
+        self.row["availability"] = "Out"
+        register(self.db, self.row)
+        self.at(26, 13)
+        evidence.update(queried="two", index_queried="two")
+        register(self.db, self.row)
+        self.assertEqual(followup(self.db)["revisions"], 1)
+        evidence["published"] = "second"
+        register(self.db, self.row)
+        self.assertEqual(followup(self.db)["revisions"], 2)

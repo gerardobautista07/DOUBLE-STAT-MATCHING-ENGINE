@@ -73,7 +73,9 @@ class Universal(unittest.TestCase):
             self.assertEqual((summary["roster"], summary["evaluated"]), (2, 1))
             with gzip.open(Path(out) / "jugadores.jsonl.gz") as stream:
                 a, b = map(json.loads, stream)
-            self.assertEqual(summary["rotation"]["statuses"], {"NO_VERIFIED_FIXTURE": 2})
+            self.assertEqual(
+                summary["rotation"]["statuses"], {"NO_VERIFIED_FIXTURE": 2}
+            )
             self.assertIsNone(a["rotation"]["estimate"])
             self.assertIsNone(b["rotation"]["workload"])
             self.assertTrue(a["sports"]["calibrated"])
@@ -103,6 +105,40 @@ class Universal(unittest.TestCase):
                 db.execute("""UPDATE dd_snapshot SET context=json_set(context,
                     '$.next_game.game_date','2027-01-02','$.next_game.arena','New arena')
                     WHERE candidate_key='1'""")
+                rejected = export(db, "2026-12-30", out, model, freeze=True)
+                self.assertEqual(rejected["prospective"]["incidents"], 1)
+                self.assertEqual(rejected["prospective"]["revisions"], 0)
+                self.assertEqual(rejected["roster"], 2)
+                from data.prospective import explicit_results
+
+                def scheduled(url):
+                    event = url.split("=")[-1]
+                    return {
+                        "header": dict(
+                            id=event,
+                            season=dict(year=2027, type=2),
+                            competitions=[
+                                dict(
+                                    id=event,
+                                    date=(
+                                        "2027-01-02" if event == "g" else "2026-12-31"
+                                    )
+                                    + "T20:00:00-05:00",
+                                    status=dict(
+                                        type=dict(
+                                            name="STATUS_SCHEDULED", completed=False
+                                        )
+                                    ),
+                                    competitors=[
+                                        dict(homeAway="home", team=dict(id="1")),
+                                        dict(homeAway="away", team=dict(id="2")),
+                                    ],
+                                )
+                            ],
+                        )
+                    }
+
+                self.assertEqual(explicit_results(db, scheduled), {})
                 second = export(db, "2026-12-30", out, model, freeze=True)
                 self.assertEqual((second["roster"], second["evaluated"]), (2, 1))
                 self.assertEqual(second["prospective"]["rescheduled"]["registered"], 1)
