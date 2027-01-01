@@ -117,6 +117,21 @@ class Matchup(unittest.TestCase):
         self.p["next_game"]["game_id"] = "21"
         self.assertIsNone(self.lookup())
 
+    def test_cold_restore(self):
+        from data.matchup import preserve
+        from unittest.mock import patch
+
+        original = self.lookup()
+        with patch("data.matchup.boxes", return_value=self.path) as download:
+            sha = preserve(self.db, 2027, "2026-11-22", self.root / "empty")
+            self.assertTrue(sha)
+            self.path.unlink()
+            self.assertEqual(preserve(self.db, 2027, "2026-11-22", self.root), sha)
+            download.assert_called_once_with(2027, True)
+        recovered = reader(self.db, "2026-11-23", self.root)(self.p)
+        self.assertEqual(recovered["source_sha256"], sha)
+        self.assertEqual(original["windows"], recovered["windows"])
+
     def test_separation(self):
         self.assertEqual(len({group(k) for k in ("Out", "Available", "Unknown")}), 3)
         self.assertIsNone(role([1] * 5 + [0] * 5))

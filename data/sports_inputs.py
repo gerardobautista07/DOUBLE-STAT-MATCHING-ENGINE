@@ -95,3 +95,12 @@ if __name__ == "__main__":
         # The current hoopR season refreshes under live/, not the archive cache.
         print(attach(db, ".career/live"))
         print(attach(db, ".career/box"))
+
+        from data.matchup import preserve
+        from datetime import date
+
+        snapshot, cutoff = db.execute(
+            "SELECT snapshot,cutoff FROM dd_snapshot ORDER BY snapshot DESC LIMIT 1"
+        ).fetchone()
+        day = date.fromisoformat(snapshot)
+        print("Defensive box source", preserve(db, day.year + (day.month >= 10), cutoff))

@@ -1,13 +1,16 @@
 """Join full hoopR boxes to the SQLite fixture history, after scoring."""
 
 import csv
+import gzip
+import hashlib
+import io
 from collections import defaultdict, deque
 from datetime import date, timedelta
 from functools import lru_cache
 from itertools import groupby
 from pathlib import Path
 
-from engine.outlook import BOX, CUP
+from engine.outlook import BOX, CUP, boxes
 from sports_probability.opponent_context import aggregate
 from sports_probability.positional_matchup import position_group
 from sports_probability.efficiency_context import (
@@ -121,6 +124,47 @@ def window(games, position, proxy, venue):
     )
 
 
+def preserve(db, year, cutoff, root=Path(".career")):
+    """Retain the complete current-season source even on a warm history import."""
+    db.execute("""CREATE TABLE IF NOT EXISTS matchup_source(
+        season INTEGER PRIMARY KEY,cutoff TEXT,sha TEXT,content BLOB)""")
+    saved = db.execute(
+        "SELECT cutoff,sha FROM matchup_source WHERE season=?", (year,)
+    ).fetchone()
+    if saved and saved[0] >= cutoff:
+        return saved[1]
+    path = root / "live" / f"{year}.csv"
+    try:
+        if not path.exists():
+            path = boxes(year, True)
+        raw = path.read_bytes()
+        rows = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        if not {
+            "athlete_position_abbreviation",
+            "game_date",
+            "team_score",
+            "game_id",
+        }.issubset(rows.fieldnames or []):
+            raise ValueError("Invalid box header")
+        last = max(
+            r["game_date"]
+            for r in rows
+            if r["season"] == str(year) and r["game_date"] <= cutoff
+        )
+    except (OSError, ValueError, KeyError, TypeError, csv.Error) as exc:
+        print("Missing matchup source", type(exc).__name__)
+        return None
+    if saved and last < saved[0]:
+        return saved[1]
+    sha = hashlib.sha256(raw).hexdigest()
+    with db:
+        db.execute(
+            "INSERT OR REPLACE INTO matchup_source VALUES (?,?,?,?)",
+            (year, last, sha, gzip.compress(raw, mtime=0)),
+        )
+    return sha
+
+
 def season(db, root, year, kind, cutoff):
     fixtures = defaultdict(dict)
     invalid = set()
@@ -146,15 +190,29 @@ def season(db, root, year, kind, cutoff):
     if not path.exists():
         path = root / "box" / f"{year}.csv"
     error = None
+    saved = None
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='matchup_source'"
+    ).fetchone():
+        saved = db.execute(
+            "SELECT sha,content FROM matchup_source WHERE season=?", (year,)
+        ).fetchone()
     try:
-        with path.open(encoding="utf-8-sig", newline="") as f:
+        if saved:
+            content = gzip.decompress(saved[1])
+            if hashlib.sha256(content).hexdigest() != saved[0]:
+                raise OSError("Damaged matchup source")
+            stream = io.StringIO(content.decode("utf-8-sig"))
+        else:
+            stream = path.open(encoding="utf-8-sig", newline="")
+        with stream as f:
             for r in csv.DictReader(f):
                 if (
                     r["season"] == str(year)
                     and (r["game_date"], r["game_id"]) in fixtures
                 ):
                     raw[r["game_id"]].append(r)
-    except (OSError, KeyError, csv.Error, UnicodeError) as exc:
+    except (OSError, KeyError, csv.Error, UnicodeError, EOFError) as exc:
         raw.clear()
         error = type(exc).__name__
     history = defaultdict(lambda: deque(maxlen=10))
@@ -190,7 +248,13 @@ def season(db, root, year, kind, cutoff):
                 )
         for pid, start in updates:
             history[pid].append(start)
-    return defense, history, error, {gid for _, gid in fixtures}
+    return (
+        defense,
+        history,
+        error,
+        {gid for _, gid in fixtures},
+        saved[0] if saved else None,
+    )
 
 
 def reader(db, snapshot, root=Path(".career")):
@@ -217,7 +281,7 @@ def reader(db, snapshot, root=Path(".career")):
             ).isoformat(),
         )
         year, kind = g["season_end"], g["season_type"]
-        defense, history, error, played = load(year, kind, cutoff)
+        defense, history, error, played, sha = load(year, kind, cutoff)
         if g["game_id"] in played:
             return None
         games = [x for x in defense[g["opponent_id"]] if x["id"] != g["game_id"]]
@@ -240,6 +304,7 @@ def reader(db, snapshot, root=Path(".career")):
             defender_location=venue,
             source=BOX.format(year),
             source_error=error,
+            source_sha256=sha,
             roster_date=snapshot,
             roster_source=(
                 f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{g['team_id']}/roster"
