@@ -154,11 +154,17 @@ def capture(day, db=None):
         if not nba:
             nba = list(prior.values())
         upcoming = {}
+        calendar = {}
         for i in range(30):
             target = day + timedelta(days=i)
-            for tid, events in scheduled_contexts(
-                get(f"{BASE}/scoreboard?dates={target:%Y%m%d}")
-            ).items():
+            board = get(f"{BASE}/scoreboard?dates={target:%Y%m%d}")
+            calendar[target.isoformat()] = sorted({
+                str(side["team"]["id"])
+                for event in board["events"]
+                for contest in event["competitions"]
+                for side in contest["competitors"]
+            })
+            for tid, events in scheduled_contexts(board).items():
                 upcoming.setdefault(tid, events[0])
             if len(upcoming) == 30:
                 break
@@ -189,6 +195,7 @@ def capture(day, db=None):
         nba=nba,
         rosters=rosters,
         upcoming=upcoming,
+        calendar=calendar,
         refs=refs,
         errors=errors,
     )

@@ -96,6 +96,7 @@ def inventory(db, src):
             birth_date=bios.get(p) or official.get("birth"),
             team=code(teams[tid]) if tid else None,
             next_game=src["upcoming"].get(tid),
+            rotation_calendar={d: tid in ids for d, ids in src.get("calendar", {}).items()},
             first_year=int(nba[n]["FROM_YEAR"]) + 1 if n else None,
         )
     save_inventory(db, snapshot, candidates)
