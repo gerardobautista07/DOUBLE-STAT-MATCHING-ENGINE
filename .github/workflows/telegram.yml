@@ -1,0 +1,60 @@
+name: Telegram DD prepartido
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [audit, test, live]
+        default: audit
+        required: true
+        description: Auditoría sin envío, PRUEBA única o ventana de producción
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: telegram-dd-main
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODE: ${{ inputs.mode || 'live' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /data/telegram_dd.py
+            /data/prospective.py
+            /reports/operation/evidencia.json
+            /reports/ledger/
+      - id: gate
+        run: python3 -m data.telegram_dd gate
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.artifact != ''
+        with:
+          name: cobertura
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.gate.outputs.artifact }}
+          path: ${{ runner.temp }}/published
+      - if: steps.gate.outputs.artifact != ''
+        run: ln -s "$RUNNER_TEMP/published/universal" universal
+      - if: env.MODE == 'audit'
+        run: python3 -m data.telegram_dd audit
+      - if: env.MODE == 'test' || (env.MODE == 'live' && steps.gate.outputs.artifact != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [[ -z "$TELEGRAM_BOT_TOKEN" || -z "$TELEGRAM_CHAT_ID" ]]; then
+            echo "::error::Faltan secretos de Telegram en GitHub Actions"
+            exit 1
+          fi
+          python3 -m data.telegram_dd "$MODE"
