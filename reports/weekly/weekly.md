@@ -1,10 +1,10 @@
 # DD · seguimiento semanal
 
-Fuente de la captura 6fe8f5d7dfc43ca5851582d205ca955e6d10c933. Protocolo 41c4634. Registro 2027-01-01T01:49:21+00:00.
+Fuente de la captura c5519a3e2cb9ddee34e23706e2c6c5ae10681011. Protocolo 41c4634. Registro 2027-01-01T01:49:21+00:00.
 
 **INCONCLUSA · 0/80 jornadas prospectivas evaluables.** Enmienda 8f7325a. Objetivo original de 90 alcanzado = no. Temporada regular 2026-27. La tabla acumulada incluye el ledger completo de la captura. La semana cerrada va de 2026-12-24 a 2026-12-30 en Nueva York.
 
-774 originales, 1179 revisiones, 127 resultados y 647 pendientes. 143 originales sin probabilidad. Se excluyen 180 originales sin fase o temporada y 0 de otras competiciones.
+808 originales, 1219 revisiones, 127 resultados y 681 pendientes. 147 originales sin probabilidad. Se excluyen 180 originales sin fase o temporada y 0 de otras competiciones.
 
 ## Motor deportivo
 
@@ -12,9 +12,9 @@ DD condicionado a participar. Referencia individual (DD + 1) / (partidos + 2). M
 
 ### Acumulado prospectivo
 
-314 originales, 0 participaciones y 0 DD observados. 314 pendientes, 0 DNP, 0 cancelados y 0 aplazados. 0 participaciones sin inicio efectivo verificado. 0 discrepancias de fecha.
+348 originales, 0 participaciones y 0 DD observados. 348 pendientes, 0 DNP, 0 cancelados y 0 aplazados. 0 participaciones sin inicio efectivo verificado. 0 discrepancias de fecha.
 
-Cobertura primaria de 0 pares entre 0 participaciones. 59 abstenciones originales en el grupo, 0 en la selección primaria y 0 en la secundaria. Historial ausente o en conflicto en 0 selecciones primarias.
+Cobertura primaria de 0 pares entre 0 participaciones. 63 abstenciones originales en el grupo, 0 en la selección primaria y 0 en la secundaria. Historial ausente o en conflicto en 0 selecciones primarias.
 
 **Original** · 0 pares, 0 jornadas, 0 partidos, 0 jugadores y 0 DD.
 
@@ -100,7 +100,7 @@ Cobertura primaria de 0 pares entre 0 participaciones. 0 abstenciones originales
 
 0 incidencias del ledger, 0 cambios de calendario, 0 encuentros sin inicio verificado. Errores de la captura operativa del 2026-12-31 en 2 fuentes históricas, 0 consultas de disponibilidad y 0 consultas de calendario.
 
-Última plantilla · Available 1 · Probable 0 · Questionable 13 · Doubtful 4 · Out 31 · Unknown 479. Conflictos 0. El parte no equivale a participación.
+Última plantilla · Available 0 · Probable 0 · Questionable 13 · Doubtful 4 · Out 23 · Unknown 488. Conflictos 0. El parte no equivale a participación.
 
 ## Motor numerológico-gemátrico
 
@@ -108,6 +108,6 @@ Distribución descriptiva de grados originales. Sin puntuación predictiva, ajus
 
 Histórico · {'A': 78, 'B': 149, 'C': 30, 'unclassified': 18, 'A+': 5}
 
-Prospectivo · {'B': 172, 'A': 89, 'unclassified': 21, 'A+': 5, 'C': 27}
+Prospectivo · {'B': 194, 'A': 98, 'unclassified': 22, 'A+': 5, 'C': 29}
 
 [Datos, intervalos, exclusiones e incidencias](weekly.json) · [Inicio efectivo por evento](starts.json) · [Protocolo](../H2.4.1-B-protocol.md)
