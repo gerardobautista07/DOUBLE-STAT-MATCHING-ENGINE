@@ -44,9 +44,11 @@ def inventory(db, src):
         )
         for i, p in nba.items()
     ]
+    roster_positions = {}
     espn = []
     for tid, r in src["rosters"].items():
         for a in r["athletes"]:
+            roster_positions[tid, a["id"]] = (a.get("position") or {}).get("abbreviation")
             name = a.get("fullName") or a["displayName"]
             espn.append(
                 dict(
@@ -90,6 +92,7 @@ def inventory(db, src):
                 snapshot=nba[n].get("previous",snapshot))
         tid = c["espn_team_id"]
         c.update(
+            roster_position=roster_positions.get((tid, p)) if c["identity_status"] == "VERIFIED" else None,
             birth_date=bios.get(p) or official.get("birth"),
             team=code(teams[tid]) if tid else None,
             next_game=src["upcoming"].get(tid),

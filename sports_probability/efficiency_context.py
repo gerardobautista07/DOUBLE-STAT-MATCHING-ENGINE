@@ -1,12 +1,30 @@
 """Prior-day exposure efficiency and expected production proxies."""
 import numpy as np
-from sports_probability.contextual_pilot import normalized
-from sports_probability.pace_archive import audit
-from sports_probability.pace_pilot import pace_features
-from sports_probability.possession_efficiency import features
-from sports_probability.pathway_pilot import examples
+from sports_probability.pace import game_pace
+
+
+def defensive_possessions(sides):
+    """Structural check only. Incomplete exposure never cancels raw counts."""
+    teams = []
+    for rows in sides:
+        team = {k: sum(r[k] for r in rows) for k in ("fga","fta","oreb","tov")}
+        teams.append(dict(team, complete=True, player_minutes=sum(r["minutes"] for r in rows)))
+    return game_pace(teams)["possessions"]
+
+
+def defensive_rating(games):
+    valid = [g for g in games if g.get("possessions")]
+    exposure = sum(g["possessions"] for g in valid)
+    return dict(estimated_pts_per100=100*sum(g["pts"] for g in valid)/exposure if exposure else None,
+                efficiency_games=len(valid))
+
 
 def enriched_examples(db):
+    from sports_probability.contextual_pilot import normalized
+    from sports_probability.pace_archive import audit
+    from sports_probability.pace_pilot import pace_features
+    from sports_probability.possession_efficiency import features
+    from sports_probability.pathway_pilot import examples
     actual={r["game_id"]:r for r in audit(db)["candidates"]}
     def rows():
         for r in normalized(db):

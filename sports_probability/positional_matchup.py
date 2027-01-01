@@ -8,6 +8,19 @@ POSITIONS=("PG","SG","SF","PF","C")
 PAIRS=((0,1),(0,2),(1,2))
 
 
+def measures(r):
+    v=[r[k] for k in ("pts","reb","ast")]
+    if any(not math.isfinite(x) or x<0 or x!=int(x) for x in v):
+        raise ValueError("Invalid stats")
+    hits=[int(v[a]>=10 and v[b]>=10) for a,b in PAIRS]
+    return [1,*v,int(any(hits)),*hits]
+
+
+def position_group(label):
+    # ESPN broad labels do not identify individual PG/SG or PF/SF assignments.
+    return {"G":"G","PG":"G","SG":"G","F":"F","SF":"F","PF":"F","C":"C"}.get(label)
+
+
 def profiles(rows, window=20):
     """Rows require verified pregame position weights, or None if unknown.
     Weights represent role exposure and must sum to one.
@@ -38,14 +51,10 @@ def profiles(rows, window=20):
                 raise ValueError("Duplicate player-game")
             seen.add(key)
             w=weights(r)
-            v=[r[k] for k in ("pts","reb","ast")]
-            if any(not math.isfinite(x) or x<0 or x!=int(x) for x in v):
-                raise ValueError("Invalid stats")
-            hits=[int(v[a]>=10 and v[b]>=10) for a,b in PAIRS]
-            measures=[1,*v,int(any(hits)),*hits]
+            values=measures(r)
             for pos,weight in w.items():
                 bucket=updates[(r["game_id"],r["opponent"],pos)]
-                for i,m in enumerate(measures):
+                for i,m in enumerate(values):
                     bucket[i]+=weight*m
             yield dict(date=day,game_id=r["game_id"],player_id=r["player_id"],
                        position_weights=w,profiles={pos:summary(history[(r["opponent"],pos)]) for pos in POSITIONS},

@@ -5,6 +5,15 @@ from datetime import date
 import math
 
 
+from sports_probability.positional_matchup import measures
+
+
+def aggregate(rs):
+    totals = [sum(column) for column in zip(*(measures(r) for r in rs))]
+    n,pts,reb,ast,dd = totals[:5]
+    return n,dd,pts,reb,ast
+
+
 def build_context(rows):
     """Normalized played rows: date, game_id, player_id, team, opponent,
     position (optional historical role), minutes, pts, reb, ast.
@@ -46,9 +55,6 @@ def build_context(rows):
                        rest_days=max(0,(day-h[-1][0]).days-1) if h else None,
                        opponent=summary(defense[r["opponent"]]),
                        opponent_position=summary(roles[(r["opponent"],pos)]) if pos else None)
-        def aggregate(rs):
-            return (len(rs),sum(sum(r[k]>=10 for k in ("pts","reb","ast"))>=2 for r in rs),
-                    *(sum(r[k] for r in rs) for k in ("pts","reb","ast")))
         for (_,opp),rs in games.items():
             defense[opp].append(aggregate(rs))
             by_role=defaultdict(list)
