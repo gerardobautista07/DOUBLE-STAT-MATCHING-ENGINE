@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from data.matchup import columns, reader, group
 from data.history_store import connect_history
 from data.availability import apply_report, capture_snapshot, STATES
 from data.decoder_adapter import build_projections
@@ -49,6 +50,8 @@ def detail(row):
         fecha=game.get("game_date"),
         recinto=game.get("arena"),
         disponibilidad=row["availability"],
+        grupo=group(row["availability"]),
+        **columns(row.get("matchup")),
         fuente_disponibilidad=report.get("source"),
         publicado=primary.get("published"),
         consultado=primary.get("queried"),
@@ -81,6 +84,7 @@ def export(
         raise ValueError("Retrospective metadata cannot be frozen")
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
+    matchup = reader(db, snapshot)
     index = []
     new = 0
     schedule = {}
@@ -104,6 +108,7 @@ def export(
                         row["warnings"].append("TIP_UNVERIFIED")
             if availability is not None:
                 apply_report(row, availability, datetime.now(EAST))
+            row["matchup"] = matchup(row["player"])
             index.append(detail(row))
             if freeze:
                 new += int(register(db, row))
@@ -115,6 +120,7 @@ def export(
             )
     index.sort(
         key=lambda r: (
+            ("disponible", "sin_confirmar", "descartado").index(r["grupo"]),
             r["fecha"] or "9999",
             -(
                 r["probabilidad_si_juega"]
@@ -133,6 +139,26 @@ def export(
         metadata_observed_at=metadata["observed_at"] if metadata else None,
         cutoff=index[0]["corte"],
         roster=len(index),
+        matchup=dict(
+            groups=Counter(r["grupo"] for r in index),
+            position=sum(bool(r["posicion_ESPN"]) for r in index),
+            role=sum(bool(r["rol_inferido"]) for r in index),
+            windows={
+                key: dict(
+                    observed=sum(bool(r[f"overall_games_{key}"]) for r in index),
+                    positional=sum(bool(r[f"position_games_{key}"]) for r in index),
+                    role=sum(bool(r[f"role_games_{key}"]) for r in index),
+                    efficiency=sum(bool(r[f"efficiency_games_{key}"]) for r in index),
+                    complete=sum(
+                        bool(r[f"events_{key}"])
+                        and r[f"overall_games_{key}"]
+                        == (r[f"events_{key}"] if key == "season" else int(key))
+                        for r in index
+                    ),
+                )
+                for key in ("5", "10", "20", "season")
+            },
+        ),
         evaluated=sum(r["probabilidad_si_juega"] is not None for r in index),
         coverage=Counter(r["cobertura"] for r in index),
         sports=Counter(r["estado"] for r in index),
@@ -173,10 +199,18 @@ def export(
             file=f,
         )
         print(
-            "|Fecha|Jugador|Equipo|Rival|Cobertura|DD si juega|Grado|Disponibilidad|\n|---|---|---|---|---|---:|---|---|",
+            "Defensa del rival · últimos 10 partidos observados en SQLite. DD totales y REB/AST/PTS por partido de jugadores en actas hoopR. PTS/100 estimados. Posición ESPN y rol inferido. Ver jornada.csv para fechas, denominadores, fuentes y ventanas completas.\n",
             file=f,
         )
+        current = None
         for r in index:
+            if current != r["grupo"]:
+                current = r["grupo"]
+                print(f"\n## {current.replace('_',' ').title()}\n", file=f)
+                print(
+                    "|Fecha|Jugador|Equipo|Rival|Cobertura|DD si juega|Grado|Disponibilidad|Pos.|Rol|GP|DD|REB|AST|PTS|PTS/100|GP eficiencia|\n|---|---|---|---|---|---:|---|---|---|---|---|---|---|---|---|---|---|",
+                    file=f,
+                )
             prob = r["probabilidad_si_juega"]
             cells = [
                 r[k] for k in ("fecha", "jugador", "equipo", "rival", "cobertura")
@@ -185,7 +219,29 @@ def export(
                 r["grado"],
                 r["disponibilidad"],
             ]
-            print("|" + "|".join(str(c or "—") for c in cells) + "|", file=f)
+            cells.extend(
+                r[k]
+                for k in (
+                    "posicion_ESPN",
+                    "rol_inferido",
+                    "overall_games_10",
+                    "overall_dd_10",
+                    "overall_reb_per_game_10",
+                    "overall_ast_per_game_10",
+                    "overall_pts_per_game_10",
+                    "estimated_pts_per100_10",
+                    "efficiency_games_10",
+                )
+            )
+            print(
+                "|"
+                + "|".join(
+                    "—" if c is None else f"{c:.2f}" if isinstance(c, float) else str(c)
+                    for c in cells
+                )
+                + "|",
+                file=f,
+            )
     return summary
 
 

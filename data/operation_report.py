@@ -1,6 +1,7 @@
 """Compact, inspectable evidence from the actual universal export."""
 
 from collections import Counter
+from data.matchup import group
 from datetime import datetime, timezone
 import gzip
 import json
@@ -68,6 +69,8 @@ def publish(folder=Path("informes"), out=Path("reports/operation")):
             }
             data.update(
                 availability=r["availability"],
+                availability_group=group(r["availability"]),
+                matchup=r.get("matchup"),
                 availability_report=r.get("availability_report"),
                 participation_probability=None,
                 conditional_on_playing=True,
