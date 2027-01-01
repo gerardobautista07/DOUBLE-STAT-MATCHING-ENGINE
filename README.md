@@ -1,5 +1,21 @@
 # Jornada DD integrada
 
+## H.2.4.2 · Operación y vigilancia
+
+[Enmienda publicada](reports/H2.4.2-amendment.md) · [Vigilancia operativa](.github/workflows/watchdog.yml) · [Validación](reports/H2.4.2.md)
+
+Vigilancia operativa DD consulta ESPN, restaura el ledger dos veces en memoria y revisa GitHub Actions al minuto 12 de cada hora UTC, al finalizar Jornada NBA y Seguimiento prospectivo DD, o por lanzamiento manual. Un único issue **DD · Incidencias operativas** conserva cambios de estado. Una repetición idéntica no escribe nada. Los huecos de captura se investigan sin crear pronósticos retroactivos.
+
+Se comprueban hoy y tres fechas previas de Nueva York, además de pendientes más antiguos del ledger. Una abstención prepartido cuenta como captura. El reloj de 36 horas exige inicio efectivo comprobado. Un DNP es un resultado. Aplazamientos y cancelaciones confirmados se separan. Se revisan las últimas 48 horas de programación con dos horas de margen. Un cron horario completado sin ventana para analizar es legítimo. Los huecos que salen de la ventana quedan en el historial. Si GitHub Actions entero está inactivo, el monitor tampoco podrá ejecutarse hasta la recuperación del servicio.
+
+La publicación admite tres intentos sin forzar Git. Si solo cambian rutas independientes conserva ambas publicaciones. Ante cambios en entradas protegidas, detenerse, revisar los commits y relanzar desde main actualizado. Nunca reemplazar lotes. Consultar el artefacto ledger-recovery de Jornada cuando corresponda.
+
+### Cierre manual de temporada
+
+Desde el 1 de abril de 2027 en Nueva York se recuerda revisar el calendario oficial. Antes de crear `reports/weekly/season_close.json`, comprobar en NBA.com el último partido regular 2026-27, incluyendo aplazados, y contrastar todas las actas e incidencias. Guardar un objeto JSON con `season` numérico 2027, `phase` igual a `REGULAR`, `source` igual a la URL exacta de la evidencia en https://www.nba.com/ y `last_day` igual a la fecha final real YYYY-MM-DD en Nueva York. Conservar en el commit la evidencia revisada. No crear el archivo si faltan pruebas.
+
+Ejecutar `python -m data.weekly --refresh --commit "$(git rev-parse HEAD)"` tras el cierre de ese día local y revisar las exclusiones y pendientes. Versionar solo el justificante de cierre y lanzar el workflow semanal desde main para publicar el informe. La validación de formato y fechas no acredita por sí sola la fuente. El monitor nunca certifica la temporada. Sin cierre válido o con menos de 80 jornadas el resultado es inconcluso.
+
 ## H.2.4.1-B · Evaluación prospectiva
 
 [Informe semanal](reports/weekly/weekly.md) · [Datos y cobertura](reports/weekly/weekly.json) · [Prerregistro](reports/H2.4.1-B-protocol.md) · [Verificación técnica](reports/H2.4.1-B.md) · [Cierre de H.2.2](reports/H2.2-cierre.md)
