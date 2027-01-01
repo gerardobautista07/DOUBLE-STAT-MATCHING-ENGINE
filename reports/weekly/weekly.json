@@ -1,4 +1,5 @@
 {
+  "amendment": "8f7325a",
   "closed": false,
   "closure": null,
   "decision": "INCONCLUSA",
@@ -464,7 +465,7 @@
     "20261231T195125928889.jsonl": "146891dd18c757709eecf4124df86b5eae09abe801c1d908b61133377d542620",
     "20261231T203158631782.jsonl.xz": "f3a23ab55b4fe89a5650a72c1783c7af6bb3db1a8d711caaf50888e76e32d65a"
   },
-  "minimum_days": 90,
+  "minimum_days": 80,
   "numerical_grades": {
     "historical": {
       "A": 78,
@@ -483,9 +484,10 @@
     "week_historical": {},
     "week_prospective": {}
   },
+  "original_target_reached": false,
   "protocol": "41c4634",
   "registered": "2027-01-01T01:49:21+00:00",
-  "source_commit": "cc4f331b00ae7cb6ee1f76db9810afd464de1b27",
+  "source_commit": "6fe8f5d7dfc43ca5851582d205ca955e6d10c933",
   "sources": {
     "availability": {
       "Available": 1,
