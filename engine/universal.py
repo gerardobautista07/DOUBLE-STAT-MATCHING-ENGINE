@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from data.history_store import connect_history
+from data.availability import apply_report, capture_snapshot, STATES
 from data.decoder_adapter import build_projections
 from data.prospective import register, followup, refresh_tip, EAST
 from engine.integrated import daily
@@ -32,6 +33,13 @@ def detail(row):
     row["sports_scenarios"] = build_projections(p, sports=True) if game else []
     sporting = (p.get("sports_observed") or {}).get("total / carrera") or {}
     s = row["sports"]
+    report = row.get("availability_report", {})
+    evidence = report.get("evidence", [])
+    primary = max(
+        (e for e in evidence if e["source"] == report.get("source")),
+        key=lambda e: datetime.fromisoformat(e["published"].replace("Z", "+00:00")),
+        default={},
+    )
     career = (p.get("observed") or {}).get("total / carrera") or {}
     return dict(
         id=p["player_id"],
@@ -41,6 +49,11 @@ def detail(row):
         fecha=game.get("game_date"),
         recinto=game.get("arena"),
         disponibilidad=row["availability"],
+        fuente_disponibilidad=report.get("source"),
+        publicado=primary.get("published"),
+        consultado=primary.get("queried"),
+        enlace_disponibilidad=primary.get("url"),
+        conflicto_disponibilidad=report.get("conflict", False),
         cobertura=p["coverage"],
         corte=p["cutoff"],
         GP=career.get("games"),
@@ -61,7 +74,9 @@ def detail(row):
     )
 
 
-def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
+def export(
+    db, snapshot, folder, model=None, freeze=False, metadata=None, availability=None
+):
     if metadata and freeze:
         raise ValueError("Retrospective metadata cannot be frozen")
     folder = Path(folder)
@@ -87,6 +102,8 @@ def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
                         game.pop("scheduled_at", None)
                     if not game.get("scheduled_at"):
                         row["warnings"].append("TIP_UNVERIFIED")
+            if availability is not None:
+                apply_report(row, availability, datetime.now(EAST))
             index.append(detail(row))
             if freeze:
                 new += int(register(db, row))
@@ -124,6 +141,26 @@ def export(db, snapshot, folder, model=None, freeze=False, metadata=None):
         schedule_errors=schedule_errors,
         prospective=followup(db),
     )
+    if availability is not None:
+        summary["availability"] = dict(
+            statuses={
+                status: dict(
+                    Counter(
+                        r["fuente_disponibilidad"] or "unconfirmed"
+                        for r in index
+                        if r["disponibilidad"] == status
+                    )
+                )
+                for status in STATES
+            },
+            verified=sum(bool(r["fuente_disponibilidad"]) for r in index),
+            unknown=sum(r["disponibilidad"] == "Unknown" for r in index),
+            conflicts=sum(r["conflicto_disponibilidad"] for r in index),
+            started=availability["started"],
+            nba=availability["bulletin"],
+            espn_events=sorted(availability["espn"]),
+            errors=availability["errors"],
+        )
     (folder / "resumen.json").write_text(json.dumps(summary, indent=2))
     with (folder / "jornada.md").open("w") as f:
         print(f"# Próximo partido por jugador · captura {snapshot}", file=f)
@@ -195,6 +232,7 @@ if __name__ == "__main__":
                 model,
                 args.freeze,
                 json.loads(args.metadata.read_text()) if args.metadata else None,
+                capture_snapshot(db, snapshot) if args.ledger else None,
             )
         )
         if args.ledger:

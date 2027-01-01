@@ -8,6 +8,7 @@ on:
         default: false
   schedule:
     - cron: "17 15,22 * * *"
+    - cron: "41 * * * *"
 permissions:
   contents: read
 jobs:
@@ -20,9 +21,33 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements-sports.txt pytest
-      - run: python -m pytest -q tests/test_integrated.py tests/test_validation.py tests/test_rescheduling.py tests/test_universal.py tests/test_g1.py tests/test_scope_parity.py tests/test_history_batch.py
-  carrera:
+      - run: python -m pytest -q tests/test_integrated.py tests/test_availability.py tests/test_validation.py tests/test_rescheduling.py tests/test_universal.py tests/test_g1.py tests/test_scope_parity.py tests/test_history_batch.py
+  ventana:
     if: ${{ !inputs.verify_only && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.window.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: window
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+          now = datetime.now(timezone.utc)
+          due = not os.environ["SCHEDULE"].startswith("41 ")
+          if not due:
+              fixtures = json.loads(Path("reports/operation/evidencia.json").read_text())["fixtures"]
+              due = any(now < datetime.fromisoformat(g["scheduled_at"].replace("Z","+00:00")) <= now+timedelta(minutes=105) for g in fixtures.values())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("due=" + str(due).lower(), file=f)
+          PY
+  carrera:
+    needs: ventana
+    if: needs.ventana.outputs.due == 'true'
     concurrency: dd-ledger-main
     permissions:
       contents: write
@@ -61,6 +86,8 @@ jobs:
         run: |
           python -m data.history_sync 2>sync.err || { tail -20 sync.err; echo "::error::$(tail -1 sync.err)"; exit 1; }
       - run: python -m engine.daily_scan
+      - name: Lector de partes PDF de la NBA
+        run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils) || echo "::warning::Sin lector PDF, se mantiene ESPN"
       - name: Informe DD y seguimiento prospectivo
         run: |
           python -m data.sports_inputs

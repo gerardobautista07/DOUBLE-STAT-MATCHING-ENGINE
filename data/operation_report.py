@@ -67,6 +67,10 @@ def publish(folder=Path("informes"), out=Path("reports/operation")):
                 )
             }
             data.update(
+                availability=r["availability"],
+                availability_report=r.get("availability_report"),
+                participation_probability=None,
+                conditional_on_playing=True,
                 probability=r["sports"]["probability"],
                 sports_status=r["sports"]["status"],
                 grade=r["grade"],
