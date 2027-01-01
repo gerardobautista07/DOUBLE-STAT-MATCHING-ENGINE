@@ -289,10 +289,10 @@ Local vs Visitante
                 stores[key] = obj
             return stores[key]
 
-        def deliver(entry, render, guard):
+        def deliver(entry, text, guard, post):
             self.assertTrue(guard())
             self.assertTrue(any(s.save.called for s in stores.values()))
-            sent.append(render())
+            sent.append(text)
             entry["status"] = "CONFIRMED"
 
         with patch.object(tg, "verify", return_value=TIP), patch.object(
@@ -302,7 +302,121 @@ Local vs Visitante
                 for event in ("100", "101"):
                     self.assertTrue(
                         tg.dispatch(
-                            event, [row(str(i), event=event) for i in range(35)], store
+                            event,
+                            [row(str(i), event=event) for i in range(35)],
+                            store,
+                            audience={"alias": "123"},
                         )
                     )
         self.assertEqual(len(sent), 70)
+
+
+class PrivateRecipients(unittest.TestCase):
+    def setUp(self):
+        self.primary = "1234567890"
+        self.extra = "9876543210"
+        self.token = "dummy-secret-for-tests"
+        env = patch.dict(
+            os.environ,
+            dict(
+                TELEGRAM_CHAT_ID=self.primary,
+                TELEGRAM_BOT_TOKEN=self.token,
+                GITHUB_RUN_ID="777",
+            ),
+            clear=True,
+        )
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_single_absent_empty_and_duplicates(self):
+        default = tg.recipients()
+        self.assertEqual(list(default.values()), [self.primary])
+        for value in ("", "   ,\r\n, ", self.primary + ", 0" + self.primary):
+            os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = value
+            self.assertEqual(tg.recipients(), default)
+
+    def test_mixed_ids_and_stable_aliases(self):
+        os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = (
+            f"  {self.extra},,\n{self.primary}\r\n2345678901 , {self.extra} "
+        )
+        first = tg.recipients()
+        self.assertEqual(list(first.values()), [self.primary, self.extra, "2345678901"])
+        os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = "2345678901, " + self.extra
+        self.assertEqual(first, tg.recipients())
+        self.assertEqual(len(set(first)), 3)
+
+    def test_only_private_numeric_ids(self):
+        for invalid in ("0", "-1000234567890", "@channel", "١٢٣", str(2**52), "bad"):
+            with self.subTest(invalid=invalid), patch("builtins.print") as log:
+                os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = invalid
+                self.assertEqual(list(tg.recipients().values()), [self.primary])
+                self.assertNotIn(invalid, str(log.call_args))
+                with patch.dict(os.environ, dict(TELEGRAM_CHAT_ID=invalid)):
+                    with self.assertRaises(ValueError):
+                        tg.recipients()
+
+    def test_parts_failure_isolation_restart_and_privacy(self):
+        from copy import deepcopy
+        from io import StringIO
+        from contextlib import redirect_stdout
+
+        os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = self.extra
+        a, b = tg.recipients()
+        snapshots = []
+        legacy = {"99": {"status": "CONFIRMED", "parts": 1, "confirmed": 1}}
+
+        def store(event):
+            journal = tg.Journal.__new__(tg.Journal)
+            journal.entries = deepcopy(snapshots[-1] if snapshots else legacy)
+            journal.save = lambda: snapshots.append(deepcopy(journal.entries))
+            return journal
+
+        calls = []
+
+        def api(url, body):
+            self.assertTrue(snapshots)
+            calls.append((body["chat_id"], body["text"]))
+            if len(calls) == 2:
+                raise TimeoutError(url + self.primary)
+            return {"ok": True, "result": {"message_id": 3}}
+
+        log = StringIO()
+        with patch.object(tg, "request", side_effect=api), patch.object(
+            tg, "verify", return_value=TIP
+        ), patch.object(tg, "now", return_value=STAMP), patch.object(
+            tg.time, "sleep"
+        ), patch.object(
+            tg, "message", return_value="x" * 9000
+        ), redirect_stdout(
+            log
+        ):
+            self.assertFalse(tg.dispatch("100", [row("99"), row()], store))
+            os.environ["TELEGRAM_EXTRA_CHAT_IDS"] += ",2345678901"
+            self.assertTrue(tg.dispatch("100", [row("99"), row()], store))
+        self.assertEqual(len(snapshots), 2)
+        reserved = snapshots[0]["42"]["recipients"]
+        for alias in (a, b):
+            self.assertEqual(reserved[alias]["part_status"], ["RESERVED"] * 3)
+        final = snapshots[-1]["42"]["recipients"]
+        self.assertEqual(
+            final[a]["part_status"], ["CONFIRMED", "UNCERTAIN", "NOT_SENT"]
+        )
+        self.assertEqual(final[b]["part_status"], ["CONFIRMED"] * 3)
+        self.assertEqual([x for x, _ in calls], [self.primary] * 2 + [self.extra] * 3)
+        self.assertEqual([s for _, s in calls[:2]], [s for _, s in calls[2:4]])
+        self.assertEqual(snapshots[-1]["99"], legacy["99"])
+        for secret in (self.primary, self.extra, self.token):
+            self.assertNotIn(secret, log.getvalue() + json.dumps(snapshots))
+        for alias in (a, b):
+            self.assertIn(alias, log.getvalue())
+
+    def test_original_test_never_replayed_to_new_recipients(self):
+        os.environ["TELEGRAM_EXTRA_CHAT_IDS"] = self.extra
+        original = json.loads(tg.Path("reports/notifications/test-v1.json").read_text())
+        journal = tg.Journal.__new__(tg.Journal)
+        journal.entries = original
+        with patch.object(tg, "Journal", return_value=journal), patch.object(
+            tg, "deliver"
+        ) as deliver, patch("builtins.print"):
+            tg.main("test")
+            deliver.assert_not_called()

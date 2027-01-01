@@ -3,6 +3,8 @@
 import base64
 from datetime import datetime, timedelta
 import gzip
+import hmac
+import re
 import json
 import math
 import os
@@ -83,7 +85,8 @@ class Journal:
             body["sha"] = self.sha
         self.sha = self.api(self.path, body)["content"]["sha"]
 
-    def reserve(self, ids):
+    def reserve(self, ids, plan=None):
+        # A player's first reservation seals its audience, also for legacy entries.
         fresh = []
         for pid in ids:
             if pid not in self.entries:
@@ -92,19 +95,48 @@ class Journal:
                     at=now().isoformat(),
                     run=os.environ["GITHUB_RUN_ID"],
                 )
+                if plan:
+                    self.entries[pid]["recipients"] = plan(pid)
                 fresh.append(pid)
         if fresh:
             self.save()
         return fresh
 
 
-def send(text):
+def private_id(value):
+    value = value.strip()
+    if re.fullmatch(r"[0-9]{1,16}", value) and 0 < int(value) < 2**52:
+        return str(int(value))
+    return None
+
+
+def recipients():
+    primary = private_id(os.environ.get("TELEGRAM_CHAT_ID", ""))
+    if not primary:
+        raise ValueError("Invalid principal")
+    key = os.environ["TELEGRAM_BOT_TOKEN"].encode()
+    ids = dict.fromkeys([primary])
+    for raw in re.split(r"[,\s]+", os.environ.get("TELEGRAM_EXTRA_CHAT_IDS", "")):
+        if not raw:
+            continue
+        chat = private_id(raw)
+        if chat:
+            ids[chat] = None
+        else:
+            print("::warning::Destinatario adicional inválido omitido")
+    return {
+        hmac.digest(key, ("telegram-dd:" + chat).encode(), "sha256").hex()[:32]: chat
+        for chat in ids
+    }
+
+
+def send(text, chat=None):
     try:
         response = request(
             "https://api.telegram.org/bot"
             + os.environ["TELEGRAM_BOT_TOKEN"]
             + "/sendMessage",
-            dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], text=text),
+            dict(chat_id=chat or os.environ["TELEGRAM_CHAT_ID"], text=text),
         )
         if response.get("ok") is True and isinstance(
             response["result"]["message_id"], int
@@ -368,24 +400,31 @@ def candidates(meta):
     return {k: sorted(v, key=priority) for k, v in groups.items()}
 
 
-def deliver(entry, text, guard, post=send, pause=time.sleep):
+def deliver(entry, text, guard, post=send, pause=None):
     if not guard():
         entry["status"] = "STOPPED"
         return
     chunks = parts(text() if callable(text) else text)
+    statuses = entry.setdefault("part_status", ["RESERVED"] * len(chunks))
+    if len(statuses) != len(chunks) or any(status != "RESERVED" for status in statuses):
+        raise ValueError("Invalid part reservation")
     entry.update(parts=len(chunks), confirmed=0)
     for i, chunk in enumerate(chunks):
         if i and not guard():
             entry["status"] = "STOPPED"
-            return
-        entry["status"] = post(chunk)
+            break
+        try:
+            entry["status"] = post(chunk)
+        except Exception:
+            entry["status"] = "UNCERTAIN"
+        statuses[i] = entry["status"]
         if entry["status"] != "CONFIRMED":
-            return
+            break
         entry["confirmed"] += 1
-        pause(1.1)
+        (pause or time.sleep)(1.1)
 
 
-def dispatch(event, rows, store=Journal):
+def dispatch(event, rows, store=Journal, audience=None):
     game = rows[0]["player"]["next_game"]
     if game["game_date"] != now().astimezone(EAST).date().isoformat():
         return True
@@ -394,7 +433,18 @@ def dispatch(event, rows, store=Journal):
         return True
     journal = store(event)
     players = {r["player"]["espn_player_id"]: r for r in rows}
-    fresh = journal.reserve(players)
+    if audience is None:
+        audience = recipients()
+
+    def plan(pid):
+        # HH:MM has fixed length. Render again immediately before delivery.
+        count = len(parts(message(players[pid], now(), tip)))
+        return {
+            alias: dict(status="RESERVED", part_status=["RESERVED"] * count)
+            for alias in audience
+        }
+
+    fresh = journal.reserve(players, plan)
     if not fresh:
         return True
     ok = True
@@ -406,13 +456,27 @@ def dispatch(event, rows, store=Journal):
             def guard():
                 return verify(row["player"]["next_game"]) == tip and window(now(), tip)
 
-            try:
-                deliver(entry, lambda: message(row, now(), tip), guard)
-            except Exception:
-                entry["status"] = "CHECK_FAILED"
-            print(event, pid, entry["status"])
-            if entry["status"] != "CONFIRMED":
-                ok = False
+            text = message(row, now(), tip)
+            for alias, target in entry["recipients"].items():
+                try:
+                    deliver(
+                        target,
+                        text,
+                        guard,
+                        post=lambda chunk: send(chunk, audience[alias]),
+                    )
+                except Exception:
+                    target["status"] = "CHECK_FAILED"
+                target["part_status"] = [
+                    "NOT_SENT" if state == "RESERVED" else state
+                    for state in target["part_status"]
+                ]
+                print(event, pid, alias, target["status"])
+            complete = all(
+                t["status"] == "CONFIRMED" for t in entry["recipients"].values()
+            )
+            entry["status"] = "CONFIRMED" if complete else "INCOMPLETE"
+            ok = complete and ok
     finally:
         journal.save()
     return ok
@@ -444,6 +508,7 @@ def main(mode):
         return
     if not all(os.environ.get(k) for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")):
         raise RuntimeError("Secretos de Telegram ausentes")
+    audience = recipients()
     if mode == "test":
         journal = Journal("test-v1")
         if journal.reserve(["PRUEBA"]):
@@ -464,7 +529,7 @@ def main(mode):
     ok = True
     for event, rows in candidates(meta).items():
         try:
-            ok = dispatch(event, rows) and ok
+            ok = dispatch(event, rows, audience=audience) and ok
         except Exception:
             print("::error::Comprobación o registro fallido", event)
             ok = False
