@@ -1,5 +1,13 @@
 # Jornada DD integrada
 
+## H.2.4.1-B · Evaluación prospectiva
+
+[Informe semanal](reports/weekly/weekly.md) · [Datos y cobertura](reports/weekly/weekly.json) · [Prerregistro](reports/H2.4.1-B-protocol.md) · [Verificación técnica](reports/H2.4.1-B.md) · [Cierre de H.2.2](reports/H2.2-cierre.md)
+
+El workflow **Seguimiento prospectivo DD** se ejecuta los lunes a las 11:23 UTC y admite ejecución manual en main. Compara el original congelado con (DD + 1) / (partidos + 2) sobre las mismas participaciones, con una evaluación secundaria de la última captura anterior al inicio efectivo. La métrica principal es Log Loss. Se publican Brier, calibración, rangos e intervalos por jornada. Los DNP se registran sin puntuarlos. La información numerológica se muestra por separado.
+
+La evaluación final exige el cierre verificado de la fase regular 2026-27, al menos 90 jornadas prospectivas, mejora absoluta de 0,001 en Log Loss e intervalos favorables por fecha y por bloques. La muestra anterior al registro se presenta aparte. Para reproducir una publicación sin consultar servicios externos, usa su commit y ejecuta `python -m data.weekly`. La comprobación de [paridad de A](reports/H2.4.1-A.md) es independiente de la evaluación predictiva.
+
 ## H.2.4.1-A · Recuperación de la jornada
 
 La jornada conserva los lotes originales del ledger y añade lotes JSONL comprimidos con XZ. Las fichas y el CSV se publican sin pérdida con tamaño y SHA-256 en [el manifiesto](reports/operation/archive.json). Para obtener los originales de esta revisión, ejecuta desde la raíz del repositorio
