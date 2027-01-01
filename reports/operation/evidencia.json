@@ -1,8 +1,8 @@
 {
   "slate": "UPCOMING",
-  "run": "53069339084",
-  "commit": "2f31eb9fec27ebc9350e291266cbdfac5323a507",
-  "checked": "2027-01-01T01:31:59.004180+00:00",
+  "run": "53076559882",
+  "commit": "6fe8f5d7dfc43ca5851582d205ca955e6d10c933",
+  "checked": "2027-01-01T02:36:55.079970+00:00",
   "teams": {
     "WAS": 20,
     "TOR": 18,
@@ -37,12 +37,11 @@
   },
   "statuses": {
     "HISTORY_PENDING": 30,
-    "CONVERGENCES": 127,
-    "MATCHES": 371
+    "CONVERGENCES": 128,
+    "MATCHES": 370
   },
   "players_with_links": 491,
   "upcoming": [
-    "401910234",
     "401910235",
     "401910236",
     "401910237",
@@ -196,24 +195,24 @@
       "opponent_short": "Knicks",
       "opponent_abbreviation": "NY"
     },
-    "401910234": {
-      "scheduled_at": "2027-01-01T02:00Z",
-      "game_id": "401910234",
-      "game_date": "2026-12-31",
+    "401910249": {
+      "scheduled_at": "2027-01-03T02:00Z",
+      "game_id": "401910249",
+      "game_date": "2027-01-02",
       "season_end": 2027,
       "season_type": "REGULAR",
-      "location": "AWAY",
-      "team_id": "18",
-      "opponent_id": "21",
-      "team": "New York Knicks",
-      "opponent": "Phoenix Suns",
+      "location": "HOME",
+      "team_id": "21",
+      "opponent_id": "23",
+      "team": "Phoenix Suns",
+      "opponent": "Sacramento Kings",
       "arena": "Mortgage Matchup Center",
-      "team_city": "New York",
-      "team_short": "Knicks",
-      "team_abbreviation": "NY",
-      "opponent_city": "Phoenix",
-      "opponent_short": "Suns",
-      "opponent_abbreviation": "PHX"
+      "team_city": "Phoenix",
+      "team_short": "Suns",
+      "team_abbreviation": "PHX",
+      "opponent_city": "Sacramento",
+      "opponent_short": "Kings",
+      "opponent_abbreviation": "SAC"
     },
     "401910238": {
       "scheduled_at": "2027-01-02T01:00Z",
@@ -271,25 +270,6 @@
       "opponent_city": "Charlotte",
       "opponent_short": "Hornets",
       "opponent_abbreviation": "CHA"
-    },
-    "401910249": {
-      "scheduled_at": "2027-01-03T02:00Z",
-      "game_id": "401910249",
-      "game_date": "2027-01-02",
-      "season_end": 2027,
-      "season_type": "REGULAR",
-      "location": "AWAY",
-      "team_id": "23",
-      "opponent_id": "21",
-      "team": "Sacramento Kings",
-      "opponent": "Phoenix Suns",
-      "arena": "Mortgage Matchup Center",
-      "team_city": "Sacramento",
-      "team_short": "Kings",
-      "team_abbreviation": "SAC",
-      "opponent_city": "Phoenix",
-      "opponent_short": "Suns",
-      "opponent_abbreviation": "PHX"
     },
     "401910236": {
       "scheduled_at": "2027-01-02T00:30Z",
