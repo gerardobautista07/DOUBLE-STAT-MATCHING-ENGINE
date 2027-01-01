@@ -1,0 +1,21 @@
+Roster 528 528 30
+Matched player/games 528
+Changed probability 0
+Changed grade 0
+Changed links 0
+Availability Counter({'Unknown': 460, 'Out': 45, 'Questionable': 15, 'Doubtful': 4, 'Available': 3, 'Probable': 1})
+Out with conditional probability 34
+Ledger files preserved
+Ledger unchanged on replay {'frozen_dd': 702, 'dd_results': 100, 'dd_revisions': 1062}
+hoopR SHA256 cde4c8064344b137d8bf82ab097a8ddddd08568185435c526b57a5fd4ac54bda
+Recomputed player windows 2112
+Defenders 24 unique games 481
+5 defender-games, efficiency 120 114
+10 defender-games, efficiency 240 223
+20 defender-games, efficiency 480 454
+season defender-games, efficiency 797 746
+https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910227 24 STATUS_FINAL
+https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910228 25 STATUS_FINAL
+https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910229 26 STATUS_FINAL
+https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401910230 25 STATUS_FINAL
+{'PLAYED': 88, 'DNP': 12}

@@ -1,5 +1,11 @@
 # Jornada DD integrada
 
+## H.2.3 · Matchup y defensa posicional
+
+[Guía y validación](reports/H2.3.md) · [CSV por jugador](reports/operation/jornada.csv) · [Datos y fuentes](reports/operation/jugadores.jsonl) · [Cobertura](reports/operation/resumen.json)
+
+La jornada añade al informe el contexto del rival después de calcular ambos motores. La columna `grupo` separa disponibles, estados sin confirmar y descartados. La probabilidad se mantiene condicionada a participar. En el CSV, `overall_dd_10` cuenta DD deportivos concedidos en los últimos diez encuentros observados, `overall_games_10` indica cuántos tienen acta utilizable y `estimated_pts_per100_10` mide la eficiencia estimada en `efficiency_games_10` partidos. Se ofrecen también sufijos 5, 20 y season. Los prefijos position, role y same_location distinguen la posición publicada agrupada, el rol inferido y la localía del defensor. Los valores ausentes permanecen vacíos.
+
 ## Lesiones y disponibilidad prepartido
 
 [Validación operativa](reports/Disponibilidad.md) · [Inventario con fuente y horas](reports/operation/jornada.csv) · [Evidencia por jugador y partido](reports/operation/jugadores.jsonl) · [Cobertura de cada fuente](reports/operation/resumen.json)
