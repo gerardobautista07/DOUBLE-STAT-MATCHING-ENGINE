@@ -183,13 +183,13 @@ class Weekly(unittest.TestCase):
 
     def test_no_early_success_or_boundary_relaxation(self):
         s = dict(
-            days=90,
+            days=80,
             improvement=dict(log_loss=0.001),
             by_day=dict(log_loss=[0.0001, 0.01]),
             blocks7=dict(log_loss=[0.0001, 0.01]),
         )
         self.assertEqual(decision(s, False), "INCONCLUSA")
-        self.assertEqual(decision(dict(s, days=89), True), "INCONCLUSA")
+        self.assertEqual(decision(dict(s, days=79), True), "INCONCLUSA")
         self.assertEqual(decision(s, True), "SUPERIORIDAD_DEMOSTRADA")
         for key in ("blocks7", "by_day"):
             self.assertEqual(

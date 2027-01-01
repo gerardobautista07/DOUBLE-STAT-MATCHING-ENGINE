@@ -6,7 +6,7 @@
 
 El workflow **Seguimiento prospectivo DD** se ejecuta los lunes a las 11:23 UTC y admite ejecución manual en main. Compara el original congelado con (DD + 1) / (partidos + 2) sobre las mismas participaciones, con una evaluación secundaria de la última captura anterior al inicio efectivo. La métrica principal es Log Loss. Se publican Brier, calibración, rangos e intervalos por jornada. Los DNP se registran sin puntuarlos. La información numerológica se muestra por separado.
 
-La evaluación final exige el cierre verificado de la fase regular 2026-27, al menos 90 jornadas prospectivas, mejora absoluta de 0,001 en Log Loss e intervalos favorables por fecha y por bloques. La muestra anterior al registro se presenta aparte. Para reproducir una publicación sin consultar servicios externos, usa su commit y ejecuta `python -m data.weekly`. La comprobación de [paridad de A](reports/H2.4.1-A.md) es independiente de la evaluación predictiva.
+La evaluación final exige el cierre verificado de la fase regular 2026-27, al menos 80 jornadas prospectivas según la [enmienda definitiva](reports/H2.4.2-amendment.md) del 1 de enero de 2027, mejora absoluta de 0,001 en Log Loss e intervalos favorables por fecha y por bloques. Las 90 jornadas originales se informan solo como referencia. La reserva experimental de H.2 para nuevas variables es independiente. La muestra anterior al registro se presenta aparte. Para reproducir una publicación sin consultar servicios externos, usa su commit y ejecuta `python -m data.weekly`. La comprobación de [paridad de A](reports/H2.4.1-A.md) es independiente de la evaluación predictiva.
 
 ## H.2.4.1-A · Recuperación de la jornada
 

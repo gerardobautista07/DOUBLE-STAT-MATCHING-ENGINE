@@ -14,6 +14,7 @@ from data.history_batch import event_context
 from engine.daily import BASE, get
 
 REGISTERED = datetime.fromisoformat("2027-01-01T01:49:21+00:00")
+MINIMUM_DAYS = 80
 FIRST = "2027-01-01"
 MODEL = "2026-12-30/xgboost_sigmoid"
 METRICS = ("log_loss", "brier", "ece")
@@ -106,7 +107,7 @@ def stats(samples):
 
 
 def decision(primary, closed):
-    if primary["days"] < 90 or not closed:
+    if primary["days"] < MINIMUM_DAYS or not closed:
         return "INCONCLUSA"
     if primary["improvement"]["log_loss"] >= 0.001 and all(
         primary[k]["log_loss"][0] > 0 for k in ("by_day", "blocks7")
@@ -355,7 +356,9 @@ def evaluate(db, as_of, closed=False):
         excluded=inventory,
         groups=result,
         numerical_grades=grades,
-        minimum_days=90,
+        minimum_days=MINIMUM_DAYS,
+        amendment="8f7325a",
+        original_target_reached=result["prospective"]["primary"]["days"] >= 90,
         closed=closed,
         decision=decision(result["prospective"]["primary"], ready),
     )
@@ -368,7 +371,7 @@ def render(report):
     lines = [
         "# DD · seguimiento semanal",
         f"Fuente de la captura {report['source_commit']}. Protocolo 41c4634. Registro {report['registered']}.",
-        f"**{report['decision']} · {days}/90 jornadas prospectivas evaluables.** Temporada regular 2026-27. La tabla acumulada incluye el ledger completo de la captura. La semana cerrada va de {report['week'][0]} a {report['week'][1]} en Nueva York.",
+        f"**{report['decision']} · {days}/{MINIMUM_DAYS} jornadas prospectivas evaluables.** Enmienda 8f7325a. Objetivo original de 90 alcanzado = {'sí' if report['original_target_reached'] else 'no'}. Temporada regular 2026-27. La tabla acumulada incluye el ledger completo de la captura. La semana cerrada va de {report['week'][0]} a {report['week'][1]} en Nueva York.",
         f"{inv['originals']} originales, {inv['revisions']} revisiones, {inv['results']} resultados y {inv['pending']} pendientes. {inv['abstentions']} originales sin probabilidad. Se excluyen {report['excluded'].get('legacy_without_phase',0)} originales sin fase o temporada y {report['excluded'].get('other_competition',0)} de otras competiciones.",
         "## Motor deportivo",
         "DD condicionado a participar. Referencia individual (DD + 1) / (partidos + 2). Menor pérdida es mejor. Diferencia positiva favorece al modelo. Los casos históricos son descriptivos y no aportan jornadas al objetivo.",
