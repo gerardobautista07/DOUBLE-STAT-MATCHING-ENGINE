@@ -1,5 +1,11 @@
 # Jornada DD integrada
 
+## H.2.4 · Rotaciones y minutos prepartido
+
+[Consulta y validación](reports/H2.4.md) · [Jornada CSV](reports/operation/jornada.csv) · [Fichas JSONL](reports/operation/jugadores.jsonl) · [Cobertura](reports/operation/resumen.json)
+
+El bloque `rotation` muestra historial y variación de minutos, roles, compañeros Out, días de descanso y carga previa. `minutos_si_juega` es la mediana ponderada y `min_p10` y `min_p90` delimitan la dispersión histórica. Un rol inferido no acredita una alineación. La disponibilidad permanece separada de la probabilidad DD. Las fechas sin acta y las duraciones desconocidas se identifican en la ficha. Las nuevas variables son descriptivas y el modelo permanece congelado.
+
 ## H.2.3 · Matchup y defensa posicional
 
 [Guía y validación](reports/H2.3.md) · [CSV por jugador](reports/operation/jornada.csv) · [Datos y fuentes](reports/operation/jugadores.jsonl) · [Cobertura](reports/operation/resumen.json)

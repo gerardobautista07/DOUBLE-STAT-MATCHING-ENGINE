@@ -1,0 +1,16 @@
+Players old/new, teams 528 528 30
+Comparable player-games 528
+Changed probability 0
+Changed grade 0
+Changed links 0
+Changed sports_status 0
+Changed matchup 0
+Changed availability 2
+Availability {'Unknown': 460, 'Questionable': 14, 'Out': 45, 'Available': 5, 'Doubtful': 4}
+Projections among conditional DD abstentions 44
+Out retaining probability 34
+Rotation {'statuses': {'ESTIMATED': 394, 'MISSING_MINUTES': 27, 'SHORT_WINDOW': 51, 'UNVERIFIED_IDENTITY': 11, 'OUT': 45}, 'lineup': {'INFERRED': 384, 'UNKNOWN': 99, 'OUT': 45}, 'role_changes': 32, 'compared_roles': 302, 'with_teammates_out': 223, 'back_to_back': 32, 'joint_samples': 394, 'coverage': {'descanso_dias': 299, 'load_minutes_4': 298, 'load_minutes_7': 297, 'min_media_historica': 507, 'min_media_fase': 490}}
+Ledger delta {'registered': 0, 'revisions': 68, 'scored': 0, 'dnp': 0, 'unresolved': 0}
+Restored SQLite and replayed ledger {'frozen_dd': 702, 'dd_revisions': 1130, 'dd_results': 100}
+Recomputed quantile triplets 394 workload totals 595 joint rows 8010
+Teammate references checked 745 distinct Out 45
