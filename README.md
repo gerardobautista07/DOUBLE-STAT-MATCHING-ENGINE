@@ -8,9 +8,21 @@ Telegram queda autorizado únicamente para notificaciones individuales DD prepar
 
 La selección lee las clasificaciones publicadas S, A+ y A. Prioriza la estructura de cada convergencia y después la probabilidad condicionada a jugar. No hay cupo. Out queda excluido. Unknown no confirma disponibilidad. La gematría describe coincidencias sin valor predictivo demostrado.
 
-En Actions, Telegram DD prepartido ofrece `audit` para comprobar la publicación sin enviar, `live` para respetar la misma ventana que el cron y `test` para la única PRUEBA, ya consumida. Solo el paso de envío recibe los secretos de repositorio `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`. Nunca incluir valores en archivos ni logs. Para detener envíos, desactivar únicamente este workflow.
+### Destinatarios privados autorizados
 
-El registro independiente se guarda en `reports/notifications/<game_id>.json` por identificador ESPN del jugador. No borrar ni reiniciar reservas. Ante RESERVED persistente, UNCERTAIN, CHECK_FAILED, STOPPED o REJECTED, revisar el run registrado y el chat. No hay reenvío automático. CONFIRMED acredita la aceptación de todas las partes por la API.
+1. En GitHub abre **Settings → Secrets and variables → Actions → Repository secrets**. Conserva `TELEGRAM_BOT_TOKEN` y el ID privado principal en `TELEGRAM_CHAT_ID`.
+2. Para añadir chats, crea o actualiza `TELEGRAM_EXTRA_CHAT_IDS` con la lista completa de IDs adicionales autorizados. Puedes separarlos por comas, espacios o saltos de línea. Se ignoran los campos vacíos y se eliminan duplicados, incluido el principal.
+3. Para retirar un destinatario, elimina su ID de la lista y guarda el secreto. Para volver al principal únicamente, elimina el secreto adicional. Si cambias el principal, comprueba que el anterior no figure en la lista adicional. Los trabajos ya en cola pueden conservar la configuración anterior. Cancélalos antes de una retirada inmediata.
+
+Solo se aceptan IDs numéricos privados positivos de hasta 52 bits. Un principal inválido impide el envío. Los adicionales inválidos se omiten con un aviso sin datos personales. Verifica manualmente la titularidad de cada chat. No hay altas por `/start`, suscripciones públicas, webhooks ni servidores externos. Solo el paso de entrega recibe los secretos. Nunca incluir valores en archivos ni logs.
+
+En Actions, Telegram DD prepartido ofrece `audit` para comprobar la publicación sin enviar, `live` para respetar la ventana del cron y `test` para la única PRUEBA ya consumida. Para detener los envíos desactiva únicamente este workflow.
+
+Cada señal se reserva antes de enviarse en `reports/notifications/<game_id>.json` por jugador ESPN, destinatario y parte numerada desde 1 en el orden de `part_status`. Las claves de destinatario son alias HMAC estables mientras se conserve el token. Al rotarlo cambian los alias, pero no se reabren reservas. Cada jugador conserva la lista fijada al reservar. Las entradas antiguas también bloquean reenvíos. Las altas solo reciben nuevas señales.
+
+Un fallo individual detiene las partes restantes de ese chat y permite continuar con los demás. El workflow informa de la entrega incompleta al finalizar. CONFIRMED indica aceptación por la API, sin acreditar lectura. Ante RESERVED persistente, INCOMPLETE, UNCERTAIN, CHECK_FAILED, STOPPED o REJECTED, revisar el run y el chat. NOT_SENT marca las partes que no se intentaron. Si la ejecución se interrumpe antes de guardar resultados, la reserva bloquea duplicados. No hay reenvío automático. Nunca borrar ni reiniciar reservas.
+
+**Validación multidestinatario.** [2d7325c](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/commit/2d7325c) actualizó `.github/workflows/telegram.yml`, `data/telegram_dd.py` y `tests/test_telegram_dd.py`. Se ejecutaron 302 pruebas de unittest y 314 de pytest sin fallos. Las entregas múltiples, el fallo parcial y el reinicio con altas posteriores se probaron con transporte simulado. [CI](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/actions/runs/53096918841) · [Auditoría sin entrega](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/actions/runs/53096923300).
 
 ## H.2.4.2 · Operación y vigilancia
 
