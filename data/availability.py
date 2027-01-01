@@ -100,7 +100,44 @@ def nba_report():
     raise ValueError("No recent NBA bulletin")
 
 
-def espn_report(game):
+def injury_index():
+    response = requests.get(BASE + "/injuries", timeout=10)
+    response.raise_for_status()
+    result = {}
+    queried = datetime.now(EAST).isoformat()
+    for team in response.json()["injuries"]:
+        for item in team["injuries"]:
+            athlete = item["athlete"]
+            ids = {
+                m[1]
+                for link in athlete.get("links", [])
+                if (m := re.search(r"/_/id/(\d+)(?:/|$)", link["href"]))
+            }
+            if athlete.get("id"):
+                ids.add(str(athlete["id"]))
+            if len(ids) == 1:
+                key = (str(team["id"]), ids.pop(), item["date"], item["status"])
+                result[key] = (item.get("shortComment") or "", queried)
+    return result
+
+
+def mentions_fixture(comment, tip, rival):
+    # ESPN can repeat a previous opponent's injury entry on the next game's page.
+    day = instant(tip).astimezone(EAST).strftime("%A")
+    for field in ("name", "location", "displayName"):
+        token = rival.get(field)
+        if not token or token in ("LA", "Los Angeles"):
+            continue
+        if re.search(
+            rf"\b{day}(?:['’]s game)? (?:against|at|versus|vs\.?) (?:the )?{re.escape(token)}\b",
+            comment,
+            re.I,
+        ):
+            return True
+    return False
+
+
+def espn_report(game, index=None):
     url = BASE + "/summary?event=" + game["game_id"]
     response = requests.get(url, timeout=10)
     response.raise_for_status()
@@ -121,15 +158,24 @@ def espn_report(game):
         raise ValueError("ESPN fixture mismatch")
     queried = datetime.now(EAST).isoformat()
     records = defaultdict(list)
+    teams = {str(c["team"]["id"]): c["team"] for c in fixture["competitors"]}
     for t in data.get("injuries") or []:
         tid = str(t["team"]["id"])
+        if tid not in teams:
+            continue
+        rival = teams[next(k for k in teams if k != tid)]
         for item in t.get("injuries") or []:
             key = (tid, str(item["athlete"]["id"]))
+            entry = (index or {}).get((*key, item.get("date"), item.get("status")))
+            if not entry or not mentions_fixture(entry[0], fixture["date"], rival):
+                continue
             records[key].append(
                 dict(
                     source="ESPN",
                     url=url,
                     tip=fixture["date"],
+                    index_url=BASE + "/injuries",
+                    index_queried=entry[1],
                     published=item.get("date"),
                     queried=queried,
                     raw=item.get("status"),
@@ -145,13 +191,18 @@ def capture(games):
     tasks = {}
     with ThreadPoolExecutor(5) as pool:
         tasks["NBA"] = pool.submit(nba_report)
+        try:
+            index = injury_index()
+        except Exception as exc:
+            data["errors"]["ESPN"] = str(exc)[:220]
+            index = {}
         for game in games:
             try:
                 if (
                     now < instant(game["scheduled_at"]) <= now + timedelta(hours=48)
                     and game["game_id"] not in tasks
                 ):
-                    tasks[game["game_id"]] = pool.submit(espn_report, game)
+                    tasks[game["game_id"]] = pool.submit(espn_report, game, index)
             except (TypeError, KeyError, ValueError, AttributeError):
                 continue
         for key, job in tasks.items():
@@ -209,7 +260,8 @@ def resolve(player, data, now):
             if not published <= queried <= now < tip:
                 continue
             if item["source"] == "ESPN" and (
-                instant(item["tip"]) != tip
+                not published <= instant(item["index_queried"]) <= queried
+                or instant(item["tip"]) != tip
                 or tip - published > timedelta(hours=48)
                 or (item.get("return_date") or "9999")[:10] <= game["game_date"]
             ):

@@ -49,7 +49,13 @@ class Availability(unittest.TestCase):
             queried=self.now.isoformat(),
             url="fixture",
         )
-        self.espn = dict(self.bulletin, source="ESPN", raw="Out", tip=self.tip)
+        self.espn = dict(
+            self.bulletin,
+            source="ESPN",
+            raw="Out",
+            tip=self.tip,
+            index_queried=self.now.isoformat(),
+        )
         self.key = ("2026-12-31", "NYK@PHX", "PHX", "josesmith")
         self.data = dict(
             nba={}, espn={"g": {("21", "2"): [self.espn]}}, bulletin=self.bulletin
@@ -117,12 +123,13 @@ class Availability(unittest.TestCase):
 
     @patch("data.availability.espn_report", side_effect=TimeoutError)
     @patch("data.availability.nba_report", side_effect=OSError)
+    @patch("data.availability.injury_index", side_effect=TimeoutError)
     def test_outage(self, *args):
         game = self.game | dict(
             scheduled_at=(datetime.now(EAST) + timedelta(hours=2)).isoformat()
         )
         data = capture([game])
-        self.assertEqual(set(data["errors"]), {"g", "NBA"})
+        self.assertEqual(set(data["errors"]), {"g", "NBA", "ESPN"})
         self.assertEqual(resolve(self.p, data, self.now)["status"], "Unknown")
 
     @patch("data.prospective.datetime")
@@ -145,6 +152,7 @@ class Availability(unittest.TestCase):
                     queried=clock.now.return_value.isoformat(),
                     published=clock.now.return_value.isoformat(),
                 )
+                self.espn["index_queried"] = self.espn["queried"]
                 apply_report(row, self.data, clock.now.return_value)
                 register(db, row)
                 sync_ledger(db, folder, True)
@@ -157,3 +165,17 @@ class Availability(unittest.TestCase):
                 self.assertEqual(value["availability_report"]["source"], "ESPN")
                 self.assertEqual(value["sports"], row["sports"])
                 self.assertEqual(value["grade"], "A")
+
+    def test_previous_game_cannot_supply_out_status(self):
+        from data.availability import mentions_fixture
+
+        rival = dict(name="Suns", location="Phoenix")
+        self.assertFalse(
+            mentions_fixture("Out Wednesday against the Suns", self.tip, rival)
+        )
+        self.assertFalse(
+            mentions_fixture("Out Thursday against the Hornets", self.tip, rival)
+        )
+        self.assertTrue(
+            mentions_fixture("Out for Thursday's game at Phoenix", self.tip, rival)
+        )
