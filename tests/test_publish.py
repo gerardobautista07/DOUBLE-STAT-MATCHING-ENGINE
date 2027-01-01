@@ -70,3 +70,22 @@ class Publication(unittest.TestCase):
     def test_no_overwrite(self):
         (self.work / "reports/ledger/first").write_text("changed")
         self.assertEqual(self.publish().returncode, 4)
+
+    def test_retry_after_push_rejected_once(self):
+        hooks = self.remote / "hooks"
+        hook = hooks / "pre-receive"
+        hook.write_text(
+            "#!/bin/sh\nif ! test -f attempted; then touch attempted; exit 1; fi\n"
+        )
+        hook.chmod(0o755)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("attempt=2", result.stdout)
+
+    def test_limit_three_attempts(self):
+        hook = self.remote / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.publish()
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(result.stdout.count("attempt="), 3)
