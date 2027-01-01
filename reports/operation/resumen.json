@@ -85,7 +85,7 @@
     "2027-01-02": 297,
     "2027-01-03": 19
   },
-  "new_frozen": 34,
+  "new_frozen": 0,
   "schedule_errors": {},
   "prospective": {
     "incidents": 0,
@@ -94,7 +94,7 @@
     "dnp": 12,
     "cancelled": 0,
     "postponed": 0,
-    "revisions": 1219,
+    "revisions": 1259,
     "rescheduled": {
       "registered": 0,
       "missing_start": 0,
@@ -186,16 +186,16 @@
     },
     "brier": 0.026995094862157717,
     "by_grade": {
-      "C": {
-        "n": 6,
+      "A+": {
+        "n": 1,
         "dd": 0
       },
       "B": {
         "n": 59,
         "dd": 0
       },
-      "A+": {
-        "n": 1,
+      "C": {
+        "n": 6,
         "dd": 0
       },
       "A": {
@@ -224,12 +224,12 @@
     "verified": 40,
     "unknown": 488,
     "conflicts": 0,
-    "started": "2026-12-31T21:36:06.750278-05:00",
+    "started": "2026-12-31T21:47:06.634470-05:00",
     "nba": {
       "source": "NBA",
-      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-31_09_30PM.pdf",
-      "published": "2026-12-31T21:30:00-05:00",
-      "queried": "2026-12-31T21:36:06.881810-05:00"
+      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-31_09_45PM.pdf",
+      "published": "2026-12-31T21:45:00-05:00",
+      "queried": "2026-12-31T21:47:06.784706-05:00"
     },
     "espn_events": [
       "401910235",
