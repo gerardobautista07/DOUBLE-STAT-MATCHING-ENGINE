@@ -315,9 +315,9 @@
     },
     "prospective": {
       "counts": {
-        "original_abstentions": 59,
-        "pending": 314,
-        "registered": 314
+        "original_abstentions": 63,
+        "pending": 348,
+        "registered": 348
       },
       "primary": {
         "blocks7": null,
@@ -448,14 +448,14 @@
     }
   },
   "ledger": {
-    "abstentions": 143,
+    "abstentions": 147,
     "dnp": 12,
     "observed_dd": 6,
-    "originals": 774,
-    "pending": 647,
+    "originals": 808,
+    "pending": 681,
     "played": 115,
     "results": 127,
-    "revisions": 1179
+    "revisions": 1219
   },
   "ledger_files": {
     "20261231T131254108743.jsonl": "a5b12280dcf10600b96a7fc9f69e54499eee205506c50044402ee10fd1bb5ac3",
@@ -463,7 +463,8 @@
     "20261231T191044081361.jsonl": "51098201cc09fb467027ad2b95a2a3846d6336fbea1b88300bfebdc556cb75de",
     "20261231T193315288004.jsonl": "5e95f5b8f4dbc2797fb15e06010d354d99ad2ef9efcd3b275926e62da0bab084",
     "20261231T195125928889.jsonl": "146891dd18c757709eecf4124df86b5eae09abe801c1d908b61133377d542620",
-    "20261231T203158631782.jsonl.xz": "f3a23ab55b4fe89a5650a72c1783c7af6bb3db1a8d711caaf50888e76e32d65a"
+    "20261231T203158631782.jsonl.xz": "f3a23ab55b4fe89a5650a72c1783c7af6bb3db1a8d711caaf50888e76e32d65a",
+    "20261231T213654726120.jsonl.xz": "0742683a4d98ff6bdcddbb0167cd38b491056eae04fb92d6fb211def9f0fe9ec"
   },
   "minimum_days": 80,
   "numerical_grades": {
@@ -475,11 +476,11 @@
       "unclassified": 18
     },
     "prospective": {
-      "A": 89,
+      "A": 98,
       "A+": 5,
-      "B": 172,
-      "C": 27,
-      "unclassified": 21
+      "B": 194,
+      "C": 29,
+      "unclassified": 22
     },
     "week_historical": {},
     "week_prospective": {}
@@ -487,15 +488,15 @@
   "original_target_reached": false,
   "protocol": "41c4634",
   "registered": "2027-01-01T01:49:21+00:00",
-  "source_commit": "6fe8f5d7dfc43ca5851582d205ca955e6d10c933",
+  "source_commit": "c5519a3e2cb9ddee34e23706e2c6c5ae10681011",
   "sources": {
     "availability": {
-      "Available": 1,
+      "Available": 0,
       "Doubtful": 4,
-      "Out": 31,
+      "Out": 23,
       "Probable": 0,
       "Questionable": 13,
-      "Unknown": 479
+      "Unknown": 488
     },
     "availability_errors": {},
     "conflicts": 0,
