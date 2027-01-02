@@ -6,7 +6,21 @@
 
 Telegram queda autorizado únicamente para notificaciones individuales DD prepartido y una prueba identificada. No hay resumen diario. La hora de envío y el inicio se muestran en America/Mexico_City. Se consulta cada cinco minutos con objetivo de 20 minutos antes del encuentro. GitHub Actions puede retrasar u omitir ejecuciones. Una ventana perdida nunca se recupera tras el inicio.
 
-La selección lee las clasificaciones publicadas S, A+ y A. Prioriza la estructura de cada convergencia y después la probabilidad condicionada a jugar. No hay cupo. Out queda excluido. Unknown no confirma disponibilidad. La gematría describe coincidencias sin valor predictivo demostrado.
+DD Radar mantiene el universo completo. Para notificar exige identidad verificada, probabilidad válida condicionada a jugar, minutos estimados positivos y partido pendiente. Admite Available, Probable, Questionable y Unknown. Este último no confirma disponibilidad. Excluye Out, Doubtful y grados inferiores a A.
+
+| Grado publicado | Menos de 40 % | Desde 40 % hasta menos de 70 % | Desde 70 % |
+|---|---:|---:|---:|
+| S | 3 | 4 | 5 |
+| A+ | 2 | 3 | 4 |
+| A | 1 | 2 | 3 |
+
+El orden global es estrellas, grado, probabilidad sin redondear e ID ESPN numérico ascendente. El porcentaje se redondea a dos decimales solo en pantalla. Se eligen hasta 14 señales con dos o más estrellas. Una estrella únicamente completa el objetivo de siete si hay suficientes candidatos válidos. La gematría describe coincidencias sin valor predictivo demostrado.
+
+Cada jornada NBA (fecha Eastern) conserva su orden inicial, reservas, bajas, sustituciones y cupos comprometidos en `reports/notifications/day-AAAA-MM-DD.json`. Se prepara antes del primer partido, automáticamente desde 105 minutos antes o mediante `prepare`. Ante una jornada ya iniciada sin plan completo se suspende la selección. La hora visible es de Ciudad de México. El envío requiere confirmación de ESPN dentro de los últimos 22 minutos y 30 segundos y antes del salto. Se vuelven a consultar los partes NBA y ESPN. Una baja Out o Doubtful solo permite sustituir por una reserva elegible dentro de su propia ventana. Los fallos parciales y reintentos nunca liberan cupos. Cada pareja jugador y partido cuenta una vez para todos los chats y fragmentos.
+
+El formato de 5210802 muestra el grado original, estrellas, recinto y estado. Se presentan primero DD +1, luego partidos +1 e intervalos, con un máximo de cinco datos y seis correspondencias. Se priorizan DD directos con DOUBLE DOUBLE, jugador + DOUBLE DOUBLE o rival, fechas directas, primos y triangulares y contexto personal o de sede. Las expresiones temáticas solo refuerzan cruces respaldados por evidencia. No se recalculan grados ni probabilidades.
+
+**Validación del 2 de enero de 2027.** La [simulación sin envío](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/actions/runs/53291516008) leyó 528 fichas, identificó 85 elegibles y conservó los hashes del archivo de entrada y del ledger. El cuerpo de Deni Avdija coincidió con los 447 caracteres de la prueba sin pie. La [preparación](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/actions/runs/53291614544) guardó [14 seleccionados y 71 reservas](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/blob/a2e3b10/reports/notifications/day-2027-01-02.json) sin consumir señales. La primera simulación se detuvo ante un vínculo temático aislado en la presentación. El formato corregido exige que dicho vínculo refuerce un hito y una fecha coincidentes. [Pruebas completas](https://github.com/gerardobautista07/DOUBLE-STAT-MATCHING-ENGINE/actions/runs/53291515846).
 
 ### Destinatarios privados autorizados
 
@@ -16,7 +30,7 @@ La selección lee las clasificaciones publicadas S, A+ y A. Prioriza la estructu
 
 Solo se aceptan IDs numéricos privados positivos de hasta 52 bits. Un principal inválido impide el envío. Los adicionales inválidos se omiten con un aviso sin datos personales. Verifica manualmente la titularidad de cada chat. No hay altas por `/start`, suscripciones públicas, webhooks ni servidores externos. Solo el paso de entrega recibe los secretos. Nunca incluir valores en archivos ni logs.
 
-En Actions, Telegram DD prepartido ofrece `audit` para comprobar la publicación sin enviar, `live` para respetar la ventana del cron y `test` para la única PRUEBA ya consumida. Para detener los envíos desactiva únicamente este workflow.
+En Actions, Telegram DD prepartido ofrece `audit` para simular la selección sin enviar, `prepare` para guardar el plan sin enviar, `live` para respetar la ventana del cron y `test` para la única PRUEBA ya consumida. Para detener los envíos desactiva únicamente este workflow.
 
 Cada señal se reserva antes de enviarse en `reports/notifications/<game_id>.json` por jugador ESPN, destinatario y parte numerada desde 1 en el orden de `part_status`. Las claves de destinatario son alias HMAC estables mientras se conserve el token. Al rotarlo cambian los alias, pero no se reabren reservas. Cada jugador conserva la lista fijada al reservar. Las entradas antiguas también bloquean reenvíos. Las altas solo reciben nuevas señales.
 

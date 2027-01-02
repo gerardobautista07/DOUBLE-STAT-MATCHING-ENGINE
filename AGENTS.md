@@ -6,7 +6,12 @@ sports_probability estima DD de dos o más entre PTS, REB y AST ≥10. No mezcla
 con el indicador histórico de cinco categorías. engine explica relaciones
 exactas sin modificar probabilidades. Conservar IDs, corte Eastern, estados
 pendientes, procedencia y todas las plantillas. No fabricar ceros ni debuts.
-Telegram autorizado exclusivamente para señales individuales prepartido DD y una prueba identificada. Usar solo secretos de Actions y el registro independiente de notificaciones. No usar cuotas, Gemini ni web. Validar cada cambio y ejecutar
+Telegram autorizado exclusivamente para señales individuales prepartido DD y una prueba identificada. Usar solo secretos de Actions y el registro independiente de notificaciones.
+DD Radar ordena por estrellas, grado S/A+/A, probabilidad original e ID ESPN.
+Objetivo de siete y máximo de catorce señales únicas por jornada. Reservar antes de enviar.
+Excluir Out y Doubtful, exigir identidad verificada y minutos estimados positivos.
+Mantener formato de 5210802, evidencia original, plan diario y deduplicación por chat y parte.
+La simulación de Telegram usa audit sin envío. No usar cuotas, Gemini ni web. Validar cada cambio y ejecutar
 unittest y pytest al cerrar bloques. Los pilotos son retrospectivos.
 
 El corte A–D se documenta en reports/AD.md. Usar requirements-sports.txt para
