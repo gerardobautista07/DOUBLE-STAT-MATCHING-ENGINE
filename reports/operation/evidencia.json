@@ -1,10 +1,10 @@
 {
   "slate": "UPCOMING",
-  "run": "53237346613",
-  "commit": "797c962794f590390b45c5a86cdd005f0b155dd0",
-  "checked": "2027-01-02T02:45:51.840091+00:00",
+  "run": "53314241945",
+  "commit": "03adabb7dcfff3489a11a72c6ffe96262c01b4b0",
+  "checked": "2027-01-02T15:02:36.905937+00:00",
   "teams": {
-    "WAS": 20,
+    "WAS": 18,
     "TOR": 18,
     "MEM": 19,
     "LAL": 19,
@@ -36,9 +36,9 @@
     "BKN": 18
   },
   "statuses": {
-    "HISTORY_PENDING": 30,
+    "HISTORY_PENDING": 29,
     "CONVERGENCES": 133,
-    "MATCHES": 365
+    "MATCHES": 364
   },
   "players_with_links": 491,
   "upcoming": [
@@ -61,7 +61,7 @@
     "401910257",
     "401910260"
   ],
-  "future_probabilities": 430,
+  "future_probabilities": 428,
   "fixtures": {
     "401910255": {
       "scheduled_at": "2027-01-04T00:00Z",

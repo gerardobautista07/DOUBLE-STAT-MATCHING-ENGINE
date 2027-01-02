@@ -1,101 +1,101 @@
 {
-  "snapshot": "2027-01-01",
+  "snapshot": "2027-01-02",
   "metadata_observed_at": null,
-  "cutoff": "2026-12-31",
-  "roster": 528,
+  "cutoff": "2027-01-01",
+  "roster": 526,
   "rotation": {
     "statuses": {
-      "ESTIMATED": 387,
-      "SHORT_WINDOW": 43,
-      "MISSING_MINUTES": 27,
+      "ESTIMATED": 388,
+      "SHORT_WINDOW": 41,
+      "MISSING_MINUTES": 26,
       "UNVERIFIED_IDENTITY": 11,
       "OUT": 60
     },
     "lineup": {
-      "INFERRED": 383,
-      "UNKNOWN": 85,
+      "INFERRED": 386,
+      "UNKNOWN": 80,
       "OUT": 60
     },
     "role_changes": 31,
-    "compared_roles": 304,
+    "compared_roles": 307,
     "with_teammates_out": 276,
-    "back_to_back": 0,
-    "joint_samples": 387,
+    "back_to_back": 34,
+    "joint_samples": 388,
     "coverage": {
-      "descanso_dias": 296,
-      "load_minutes_4": 294,
-      "load_minutes_7": 294,
-      "min_media_historica": 507,
-      "min_media_fase": 491
+      "descanso_dias": 497,
+      "load_minutes_4": 494,
+      "load_minutes_7": 493,
+      "min_media_historica": 506,
+      "min_media_fase": 492
     }
   },
   "matchup": {
     "groups": {
       "disponible": 2,
-      "sin_confirmar": 466,
+      "sin_confirmar": 464,
       "descartado": 60
     },
-    "position": 517,
-    "role": 413,
+    "position": 515,
+    "role": 416,
     "windows": {
       "5": {
-        "observed": 528,
-        "positional": 517,
-        "role": 413,
-        "efficiency": 528,
-        "complete": 528
+        "observed": 526,
+        "positional": 515,
+        "role": 416,
+        "efficiency": 526,
+        "complete": 526
       },
       "10": {
-        "observed": 528,
-        "positional": 517,
-        "role": 413,
-        "efficiency": 528,
-        "complete": 528
+        "observed": 526,
+        "positional": 515,
+        "role": 416,
+        "efficiency": 526,
+        "complete": 526
       },
       "20": {
-        "observed": 528,
-        "positional": 517,
-        "role": 413,
-        "efficiency": 528,
-        "complete": 528
+        "observed": 526,
+        "positional": 515,
+        "role": 416,
+        "efficiency": 526,
+        "complete": 526
       },
       "season": {
-        "observed": 528,
-        "positional": 517,
-        "role": 413,
-        "efficiency": 528,
-        "complete": 528
+        "observed": 526,
+        "positional": 515,
+        "role": 416,
+        "efficiency": 526,
+        "complete": 526
       }
     }
   },
-  "evaluated": 430,
+  "evaluated": 428,
   "coverage": {
-    "COUNT_RECONCILED": 498,
-    "PENDING": 11,
+    "COUNT_RECONCILED": 497,
+    "PENDING": 10,
     "PARTIAL": 18,
     "DISCREPANCY": 1
   },
   "sports": {
-    "RETROSPECTIVE_MODEL": 430,
-    "UNVERIFIED_HISTORY": 30,
-    "INSUFFICIENT_HISTORY": 53,
+    "RETROSPECTIVE_MODEL": 428,
+    "UNVERIFIED_HISTORY": 29,
+    "INSUFFICIENT_HISTORY": 54,
     "INCOMPLETE_INPUTS": 15
   },
   "dates": {
     "2027-01-02": 350,
-    "2027-01-03": 161,
+    "2027-01-03": 159,
     "2027-01-04": 17
   },
-  "new_frozen": 212,
+  "new_frozen": 0,
   "schedule_errors": {},
   "prospective": {
     "incidents": 0,
     "registered": 1020,
-    "unresolved": 790,
-    "dnp": 28,
+    "unresolved": 664,
+    "dnp": 42,
     "cancelled": 0,
     "postponed": 0,
-    "revisions": 1942,
+    "revisions": 2468,
     "rescheduled": {
       "registered": 0,
       "missing_start": 0,
@@ -106,40 +106,40 @@
       "brier": null,
       "by_grade": {}
     },
-    "scored": 179,
+    "scored": 276,
     "metrics": {
-      "brier": 0.03228392372993386,
-      "log_loss": 0.11484525063377657,
-      "auc": 0.967564870259481,
-      "ece": 0.030375021931587837,
+      "brier": 0.029191473672528574,
+      "log_loss": 0.10562602322259827,
+      "auc": 0.9713920817369093,
+      "ece": 0.03610858753508301,
       "bins": [
         {
           "low": 0.0,
           "high": 0.1,
-          "n": 147,
-          "predicted": 0.020780472135960067,
-          "observed": 0.006802721088435374
+          "n": 227,
+          "predicted": 0.020756422526393873,
+          "observed": 0.004405286343612335
         },
         {
           "low": 0.1,
           "high": 0.2,
-          "n": 13,
-          "predicted": 0.14138950006319925,
-          "observed": 0.07692307692307693
+          "n": 22,
+          "predicted": 0.13645721396261995,
+          "observed": 0.045454545454545456
         },
         {
           "low": 0.2,
           "high": 0.3,
-          "n": 4,
-          "predicted": 0.24450603872537613,
-          "observed": 0.25
+          "n": 10,
+          "predicted": 0.24543581753969193,
+          "observed": 0.3
         },
         {
           "low": 0.3,
           "high": 0.4,
-          "n": 7,
-          "predicted": 0.34463932684489657,
-          "observed": 0.42857142857142855
+          "n": 8,
+          "predicted": 0.34816377609968185,
+          "observed": 0.5
         },
         {
           "low": 0.4,
@@ -151,8 +151,8 @@
         {
           "low": 0.5,
           "high": 0.6,
-          "n": 1,
-          "predicted": 0.5376215577125549,
+          "n": 2,
+          "predicted": 0.5473290085792542,
           "observed": 0.0
         },
         {
@@ -185,23 +185,23 @@
         }
       ]
     },
-    "brier": 0.03228392372993386,
+    "brier": 0.029191473672528574,
     "by_grade": {
-      "B": {
-        "n": 113,
-        "dd": 1
-      },
-      "A": {
-        "n": 53,
-        "dd": 9
-      },
-      "C": {
-        "n": 7,
-        "dd": 0
-      },
       "A+": {
         "n": 6,
         "dd": 2
+      },
+      "A": {
+        "n": 88,
+        "dd": 11
+      },
+      "B": {
+        "n": 173,
+        "dd": 2
+      },
+      "C": {
+        "n": 9,
+        "dd": 0
       }
     }
   },
@@ -223,18 +223,18 @@
         "NBA": 60
       },
       "Unknown": {
-        "unconfirmed": 443
+        "unconfirmed": 441
       }
     },
     "verified": 85,
-    "unknown": 443,
+    "unknown": 441,
     "conflicts": 0,
-    "started": "2027-01-01T21:45:05.537271-05:00",
+    "started": "2027-01-02T10:02:07.758968-05:00",
     "nba": {
       "source": "NBA",
-      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2027-01-01_09_45PM.pdf",
-      "published": "2027-01-01T21:45:00-05:00",
-      "queried": "2027-01-01T21:45:05.729131-05:00"
+      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2027-01-02_10_00AM.pdf",
+      "published": "2027-01-02T10:00:00-05:00",
+      "queried": "2027-01-02T10:02:07.968569-05:00"
     },
     "espn_events": [
       "401910241",

@@ -1,60 +1,58 @@
 {
-  "snapshot": "2027-01-01",
+  "snapshot": "2027-01-02",
   "nba_subset": {
-    "histories": 507,
-    "appearances": 159589,
-    "dd": 18893,
+    "histories": 506,
+    "appearances": 159331,
+    "dd": 18896,
     "careers": {
-      "COUNT_RECONCILED": 498,
+      "COUNT_RECONCILED": 497,
       "PARTIAL": 8,
       "DISCREPANCY": 1,
-      "PENDING": 10
+      "PENDING": 9
     }
   },
-  "player_years": 2917,
-  "player_years_all_observed_phases_reconciled": 2916,
-  "cutoff": "2026-12-31",
+  "player_years": 2909,
+  "player_years_all_observed_phases_reconciled": 2908,
+  "cutoff": "2027-01-01",
   "nba_active": null,
   "directory": "ESPN + verified SQLite links",
   "source_errors": {
-    "nba_directory": "403 Client Error: Forbidden for url: https://www.nba.com/players",
-    "espn5148538": "404 Client Error: Not Found for url: https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/5148538/stats?seasontype=2"
+    "nba_directory": "403 Client Error: Forbidden for url: https://www.nba.com/players"
   },
   "espn_teams": 30,
   "upcoming_teams": 30,
-  "espn_roster": 528,
-  "candidates": 528,
-  "identified": 517,
+  "espn_roster": 526,
+  "candidates": 526,
+  "identified": 515,
   "identity": {
     "ESPN_ONLY": 11,
-    "VERIFIED": 517
+    "VERIFIED": 515
   },
-  "histories": 517,
-  "appearances": 162816,
-  "events": 20960,
-  "dd": 19825,
-  "non_dd": 142991,
+  "histories": 516,
+  "appearances": 162558,
+  "events": 20966,
+  "dd": 19828,
+  "non_dd": 142730,
   "first": "2003-10-29",
-  "last": "2026-12-31",
+  "last": "2027-01-01",
   "seasons": {
-    "player_phase": 4110,
-    "reconciled": 4109,
+    "player_phase": 4101,
+    "reconciled": 4100,
     "discrepancies": 1,
     "missing": 0
   },
   "careers": {
     "PARTIAL": 18,
-    "PENDING": 11,
-    "COUNT_RECONCILED": 498,
+    "PENDING": 10,
+    "COUNT_RECONCILED": 497,
     "DISCREPANCY": 1
   },
-  "nba_matches": 15046,
+  "nba_matches": 15025,
   "nba_conflicts": 0,
-  "scheduled": 528,
-  "birth_dates": 528,
-  "verified_debuts": 507,
+  "scheduled": 526,
+  "birth_dates": 526,
+  "verified_debuts": 505,
   "unavailable": [
-    "nba_directory",
-    "espn5148538"
+    "nba_directory"
   ]
 }
