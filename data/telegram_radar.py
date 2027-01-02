@@ -302,13 +302,31 @@ def connections(analysis, game=None):
     # can reinforce a milestone through a different domain (game or date).
     facts = {}
     used = set()
+    # A direct DD target and a dated opponent milestone tell the full story.
+    anchored = any(rank == 0 for rank, *_ in choices)
+    timed = {value for rank, _, _, _, _, value in choices if rank == 2}
+    focus = anchored and any(
+        rank == 1 and value in timed for rank, _, _, _, _, value in choices
+    )
     for rank, _, kind, fact, match, value in sorted(choices, key=lambda c: c[:3]):
+        if focus and (rank > 2 or (rank > 0 and value not in timed)):
+            continue
         if rank == 6 or (kind, value) in used or fact in facts:
             continue
         facts[fact] = (kind, match)
         used.add((kind, value))
         if len(facts) == 5:
             break
+    if not facts:
+        # A thematic expression may only reinforce a real DD/date convergence.
+        for rank, depth, kind, fact, match, value in choices:
+            if rank != 6 or kind != 0 or depth:
+                continue
+            dates = sorted(
+                (d, f) for _, d, k, f, _, v in choices if k == 2 and value == v
+            )
+            if dates:
+                return f"•{fact};\n•{dates[0][1]};\n{match}"
     return "\n\n".join(
         "•" + f + ";\n" + match
         for f, (kind, match) in sorted(facts.items(), key=lambda pair: pair[1][0])
@@ -355,6 +373,8 @@ def simulate():
 
     before = digest()
     published = {}
+    archive = Path("universal/jugadores.jsonl.gz")
+    original = hashlib.file_digest(archive.open("rb"), "sha256").hexdigest()
     with gzip.open("universal/jugadores.jsonl.gz", "rt") as stream:
         for line in stream:
             r = json.loads(line)
@@ -414,6 +434,9 @@ def simulate():
             raise ValueError("Modified input")
     if before != digest():
         raise ValueError("Modified ledger")
+    if original != hashlib.file_digest(archive.open("rb"), "sha256").hexdigest():
+        raise ValueError("Modified roster")
+    print("Captura", meta["run"], original, "sin cambios")
     print("Ledger SHA256", before, "sin cambios")
 
 
