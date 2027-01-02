@@ -32,6 +32,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /data/telegram_dd.py
+            /data/telegram_radar.py
             /data/prospective.py
             /reports/operation/evidencia.json
       - id: gate
@@ -56,7 +57,7 @@ jobs:
           ln -s "$RUNNER_TEMP/published/universal" universal
           ln -s "$PWD/capture/reports/ledger" reports/ledger
       - if: env.MODE == 'audit'
-        run: python3 -m data.telegram_dd audit
+        run: python3 -m data.telegram_radar
       - if: env.MODE == 'test' || (env.MODE == 'live' && steps.gate.outputs.artifact != '')
         env:
           GH_TOKEN: ${{ github.token }}
