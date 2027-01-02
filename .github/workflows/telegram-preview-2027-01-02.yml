@@ -1,0 +1,70 @@
+name: Telegram DD · prueba única de formato
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/telegram-preview-2027-01-02.yml']
+permissions: {}
+concurrency:
+  group: telegram-dd-preview-20270102
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.run_attempt == 1 && github.event.head_commit.message == 'Telegram: prueba autorizada de formato DD 2027-01-02'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Enviar exclusivamente al chat principal (sin reintento)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-?[0-9]+", chat):
+              raise SystemExit("Secretos ausentes o inválidos; no se envió la prueba.")
+          text = """🏀 NBA | DOUBLE DOUBLE
+
+          🎯 DD SIGNAL: A+
+          ⭐️⭐️
+
+          Portland Trail Blazers vs Boston Celtics
+          🕣 20:40 CDMX | Inicio 21:00
+          🏟️ Moda Center
+
+          👤 Deni Avdija
+          📊 PROBABILIDAD: 30.38% (si juega)
+          🩺 Desconocido
+
+          🔮 GEMATRIC MATCH:
+          •45 DD contra la conferencia rival en temporada regular → 46;
+          DOUBLE DOUBLE = 46 (Reduction)
+
+          •47 DD con su equipo → 48;
+          BOSTON CELTICS = 48 (Reduction)
+
+          •48 semanas completas desde su último DD en enero;
+          BOSTON CELTICS = 48 (Reduction)
+
+          🧪 PRUEBA DE FORMATO · captura del 02/01/2027, no es alerta activa."""
+          body = json.dumps({"chat_id": chat, "text": text}, ensure_ascii=False).encode("utf-8")
+          request = Request("https://api.telegram.org/bot" + token + "/sendMessage", data=body,
+                            headers={"Content-Type": "application/json"}, method="POST")
+          try:
+              with build_opener(NoRedirect).open(request, timeout=20) as response:
+                  result = json.load(response)
+              if result.get("ok") is not True or str(result["result"]["chat"]["id"]) != chat:
+                  raise ValueError("unconfirmed")
+          except Exception:
+              raise SystemExit("Telegram no confirmó la entrega; no se reintentará automáticamente.") from None
+          print("Telegram confirmó una única prueba al chat principal.")
+          PY
