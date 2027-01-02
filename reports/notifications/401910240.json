@@ -3,190 +3,230 @@
     "at": "2027-01-01T20:10:33.865031-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "3195": {
     "at": "2027-01-01T20:10:33.864786-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4066336": {
     "at": "2027-01-01T20:10:33.863394-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4066354": {
     "at": "2027-01-01T20:10:33.865405-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4251": {
     "at": "2027-01-01T20:10:33.864555-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4277919": {
     "at": "2027-01-01T20:10:33.865171-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4277961": {
     "at": "2027-01-01T20:10:33.864383-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4397424": {
     "at": "2027-01-01T20:10:33.864941-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4683766": {
     "at": "2027-01-01T20:10:33.864725-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   },
   "4684793": {
     "at": "2027-01-01T20:10:33.865456-06:00",
     "recipients": {
       "086ec4cdded0ee637d2e8df87f7db6d5": {
+        "confirmed": 1,
         "part_status": [
-          "RESERVED"
+          "CONFIRMED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "CONFIRMED"
       },
       "d8303ea45626292e050d23cd6e4d80a1": {
+        "confirmed": 0,
         "part_status": [
-          "RESERVED"
+          "REJECTED"
         ],
-        "status": "RESERVED"
+        "parts": 1,
+        "status": "REJECTED"
       }
     },
     "run": "53233954286",
-    "status": "RESERVED"
+    "status": "INCOMPLETE"
   }
 }
