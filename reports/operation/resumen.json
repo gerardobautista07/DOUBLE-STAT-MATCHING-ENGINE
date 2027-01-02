@@ -5,35 +5,35 @@
   "roster": 528,
   "rotation": {
     "statuses": {
-      "ESTIMATED": 391,
-      "SHORT_WINDOW": 46,
-      "MISSING_MINUTES": 25,
+      "ESTIMATED": 387,
+      "SHORT_WINDOW": 43,
+      "MISSING_MINUTES": 27,
       "UNVERIFIED_IDENTITY": 11,
-      "OUT": 55
+      "OUT": 60
     },
     "lineup": {
       "INFERRED": 383,
-      "UNKNOWN": 90,
-      "OUT": 55
+      "UNKNOWN": 85,
+      "OUT": 60
     },
     "role_changes": 31,
     "compared_roles": 304,
-    "with_teammates_out": 224,
-    "back_to_back": 44,
-    "joint_samples": 391,
+    "with_teammates_out": 276,
+    "back_to_back": 0,
+    "joint_samples": 387,
     "coverage": {
-      "descanso_dias": 498,
-      "load_minutes_4": 495,
-      "load_minutes_7": 494,
+      "descanso_dias": 296,
+      "load_minutes_4": 294,
+      "load_minutes_7": 294,
       "min_media_historica": 507,
       "min_media_fase": 491
     }
   },
   "matchup": {
     "groups": {
-      "disponible": 3,
-      "sin_confirmar": 470,
-      "descartado": 55
+      "disponible": 2,
+      "sin_confirmar": 466,
+      "descartado": 60
     },
     "position": 517,
     "role": 413,
@@ -71,31 +71,31 @@
   "evaluated": 430,
   "coverage": {
     "COUNT_RECONCILED": 498,
+    "PENDING": 11,
     "PARTIAL": 18,
-    "DISCREPANCY": 1,
-    "PENDING": 11
+    "DISCREPANCY": 1
   },
   "sports": {
     "RETROSPECTIVE_MODEL": 430,
+    "UNVERIFIED_HISTORY": 30,
     "INSUFFICIENT_HISTORY": 53,
-    "INCOMPLETE_INPUTS": 15,
-    "UNVERIFIED_HISTORY": 30
+    "INCOMPLETE_INPUTS": 15
   },
   "dates": {
-    "2027-01-01": 212,
-    "2027-01-02": 297,
-    "2027-01-03": 19
+    "2027-01-02": 350,
+    "2027-01-03": 161,
+    "2027-01-04": 17
   },
-  "new_frozen": 0,
+  "new_frozen": 212,
   "schedule_errors": {},
   "prospective": {
     "incidents": 0,
-    "registered": 808,
-    "unresolved": 602,
-    "dnp": 26,
+    "registered": 1020,
+    "unresolved": 790,
+    "dnp": 28,
     "cancelled": 0,
     "postponed": 0,
-    "revisions": 1857,
+    "revisions": 1942,
     "rescheduled": {
       "registered": 0,
       "missing_start": 0,
@@ -106,19 +106,19 @@
       "brier": null,
       "by_grade": {}
     },
-    "scored": 162,
+    "scored": 179,
     "metrics": {
-      "brier": 0.027807031460350753,
-      "log_loss": 0.10077617620065987,
-      "auc": 0.9855263157894737,
-      "ece": 0.03495405732013032,
+      "brier": 0.03228392372993386,
+      "log_loss": 0.11484525063377657,
+      "auc": 0.967564870259481,
+      "ece": 0.030375021931587837,
       "bins": [
         {
           "low": 0.0,
           "high": 0.1,
-          "n": 133,
-          "predicted": 0.020921849699067723,
-          "observed": 0.0
+          "n": 147,
+          "predicted": 0.020780472135960067,
+          "observed": 0.006802721088435374
         },
         {
           "low": 0.1,
@@ -130,9 +130,9 @@
         {
           "low": 0.2,
           "high": 0.3,
-          "n": 3,
-          "predicted": 0.24589491387208304,
-          "observed": 0.3333333333333333
+          "n": 4,
+          "predicted": 0.24450603872537613,
+          "observed": 0.25
         },
         {
           "low": 0.3,
@@ -151,9 +151,9 @@
         {
           "low": 0.5,
           "high": 0.6,
-          "n": 0,
-          "predicted": null,
-          "observed": null
+          "n": 1,
+          "predicted": 0.5376215577125549,
+          "observed": 0.0
         },
         {
           "low": 0.6,
@@ -165,8 +165,8 @@
         {
           "low": 0.7,
           "high": 0.8,
-          "n": 1,
-          "predicted": 0.760378897190094,
+          "n": 2,
+          "predicted": 0.7776063978672028,
           "observed": 1.0
         },
         {
@@ -185,62 +185,58 @@
         }
       ]
     },
-    "brier": 0.027807031460350757,
+    "brier": 0.03228392372993386,
     "by_grade": {
-      "A": {
-        "n": 52,
-        "dd": 9
-      },
       "B": {
-        "n": 100,
-        "dd": 0
-      },
-      "A+": {
-        "n": 3,
+        "n": 113,
         "dd": 1
+      },
+      "A": {
+        "n": 53,
+        "dd": 9
       },
       "C": {
         "n": 7,
         "dd": 0
+      },
+      "A+": {
+        "n": 6,
+        "dd": 2
       }
     }
   },
   "availability": {
     "statuses": {
       "Available": {
-        "NBA": 3
+        "NBA": 2
       },
-      "Probable": {},
+      "Probable": {
+        "NBA": 4
+      },
       "Questionable": {
-        "NBA": 9
+        "NBA": 18
       },
       "Doubtful": {
-        "NBA": 3
+        "NBA": 1
       },
       "Out": {
-        "NBA": 55
+        "NBA": 60
       },
       "Unknown": {
-        "unconfirmed": 458
+        "unconfirmed": 443
       }
     },
-    "verified": 70,
-    "unknown": 458,
+    "verified": 85,
+    "unknown": 443,
     "conflicts": 0,
-    "started": "2027-01-01T16:44:51.545617-05:00",
+    "started": "2027-01-01T21:45:05.537271-05:00",
     "nba": {
       "source": "NBA",
-      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2027-01-01_04_30PM.pdf",
-      "published": "2027-01-01T16:30:00-05:00",
-      "queried": "2027-01-01T16:44:51.820745-05:00"
+      "url": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2027-01-01_09_45PM.pdf",
+      "published": "2027-01-01T21:45:00-05:00",
+      "queried": "2027-01-01T21:45:05.729131-05:00"
     },
     "espn_events": [
-      "401910235",
-      "401910236",
-      "401910237",
-      "401910238",
-      "401910239",
-      "401910240",
       "401910241",
       "401910242",
       "401910243",
@@ -250,7 +246,14 @@
       "401910247",
       "401910248",
       "401910249",
-      "401910250"
+      "401910250",
+      "401910251",
+      "401910252",
+      "401910253",
+      "401910254",
+      "401910255",
+      "401910256",
+      "401910257"
     ],
     "errors": {}
   }
