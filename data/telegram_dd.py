@@ -6,7 +6,6 @@ import gzip
 import hmac
 import re
 import json
-import math
 import os
 from pathlib import Path
 import sqlite3
@@ -16,11 +15,22 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from zoneinfo import ZoneInfo
 
+from data.telegram_radar import (
+    STATUS,
+    MAXIMUM,
+    claim,
+    select,
+    priority,
+    key,
+    qualifies,
+    presentable,
+    message,
+    connections,
+)
 from data.prospective import EAST, stale_fixture, sync_ledger
 
 CITY = ZoneInfo("America/Mexico_City")
-GRADES = ("S", "A+", "A")
-STATES = ("Available", "Probable", "Questionable", "Doubtful", "Unknown")
+STATES = tuple(STATUS)
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/"
 META = Path("reports/operation/evidencia.json")
 parse = datetime.fromisoformat
@@ -59,7 +69,11 @@ class Journal:
     """Contents API requires the current file SHA on update, including races."""
 
     def __init__(self, event, api=github):
-        if event != "test-v1" and not event.isdecimal():
+        if (
+            event != "test-v1"
+            and not event.isdecimal()
+            and not re.fullmatch(r"day-\d{4}-\d{2}-\d{2}", event)
+        ):
             raise ValueError("Invalid event")
         self.api = api
         self.path = f"contents/reports/notifications/{event}.json"
@@ -174,88 +188,6 @@ def parts(text):
     return [f"[{i}/{len(chunks)}]\n{chunk}" for i, chunk in enumerate(chunks, 1)]
 
 
-def valid(p):
-    return type(p) in (int, float) and math.isfinite(p) and 0 <= p <= 1
-
-
-def priority(row):
-    group = row["analysis"]["ranked_links"][0]
-    p = row["sports"]["probability"]
-    return (
-        GRADES.index(row["grade"]),
-        -int(group["primary"]),
-        -int(group.get("direct_dd", False)),
-        -int("milestone" in group["direct"]),
-        -len(group["direct"]),
-        -len(group["roles"]),
-        -(p if valid(p) else -1),
-        row["player"]["espn_player_id"],
-    )
-
-
-def connections(analysis):
-    lines = {}
-    for group in analysis["ranked_links"]:
-        if group["grade"] not in GRADES:
-            continue
-        hits, expressions, paths = {}, {}, {}
-        for origin, index in group["references"]:
-            r = analysis[
-                {"date": "temporal_evidence", "milestone": "milestone_evidence"}[origin]
-            ][index]
-            if r["value"] != group["value"]:
-                raise ValueError("Inconsistent evidence")
-            scope = r.get("scope") or {}
-            label = (
-                scope.get("label", "")
-                .replace("HOME", "local")
-                .replace("AWAY", "visitante")
-            )
-            if origin == "milestone":
-                kind = "DD" if r["counter"] == "dd" else "Partidos"
-                hits[f'{kind} · {label} · {r["current"]} → {r["milestone"]}'] = None
-            else:
-                role = {
-                    "until_birthday": "hasta el cumpleaños",
-                    "since_debut": "desde el debut",
-                    "since_last_dd": "desde el último DD",
-                    "since_last_game": "desde el último partido",
-                    "game_date": "fecha del partido",
-                    "since_birthday": "desde el cumpleaños",
-                    "age": "edad",
-                    "until_debut_anniversary": "hasta el aniversario del debut",
-                }.get(r["temporal_role"], r["temporal_role"])
-                paths[
-                    f'{role} {label} ({r["start_date"]} → {r["end_date"]}) · {r["operation"]} = {r["input_value"]}'
-                ] = None
-            cipher = f' ({r["cipher"]})' if r["cipher"] else ""
-            expressions[f'{r["expression"]}{cipher} = {r["value"]}'] = None
-            for step in r["path"]:
-                paths[f'{step["operation"]}({step["input"]}) = {step["output"]}'] = None
-        for item in (*hits, *expressions, *paths):
-            lines[item] = None
-    return "\n".join("• " + item for item in lines)
-
-
-def message(row, stamp, tip):
-    player = row["player"]
-    g = player["next_game"]
-    teams = [g["team"], g["opponent"]]
-    if g["location"] == "AWAY":
-        teams.reverse()
-    p = row["sports"]["probability"]
-    prob = f"{p:.2%}" if valid(p) else "No disponible"
-    evidence = connections(row["analysis"])
-    if not evidence:
-        raise ValueError("No evidence")
-    return (
-        f"🏀 NBA | DOUBLE DOUBLE\n\n🎯 DD SIGNAL — {row['grade']}\n\n"
-        f"{teams[0]} vs {teams[1]}\n🕐 {stamp.astimezone(CITY):%H:%M} CDMX | Inicio {tip.astimezone(CITY):%H:%M}\n\n"
-        f"👤 {player['full_name']}\n📊 DD si juega: {prob}\n🩺 {row['availability']}\n\n"
-        f"🔢 GEMATRIC MATCH\n{evidence}"
-    )
-
-
 def window(stamp, tip):
     return timedelta(0) < tip - stamp <= timedelta(minutes=22, seconds=30)
 
@@ -309,8 +241,7 @@ def eligible(row, db):
     event = game["game_id"]
     pid = player["espn_player_id"]
     if (
-        row["grade"] not in GRADES
-        or row["availability"] not in STATES
+        not qualifies(row)
         or not pid
         or "UNVERIFIED_SCHEDULE_CHANGE" in row["warnings"]
         or stale_fixture(db, event, game["game_date"])
@@ -346,14 +277,23 @@ def gate(meta, mode):
         return
     stamp = now()
     day = stamp.astimezone(EAST).date().isoformat()
-    due = mode == "audit"
+    due = mode in ("audit", "prepare")
+    plan = Path("reports/notifications") / f"day-{day}.json"
     if not due and any(g.get("game_date") == day for g in meta["fixtures"].values()):
         # One inexpensive scoreboard read. Both sources are checked again before delivery.
         board = request(ESPN + "scoreboard?dates=" + day.replace("-", ""))
         due = any(
             event["id"] in meta["fixtures"]
             and event["status"]["type"]["state"] == "pre"
-            and window(stamp, parse(event["date"]))
+            and (
+                window(stamp, parse(event["date"]))
+                or (
+                    not plan.exists()
+                    and timedelta(0)
+                    < parse(event["date"]) - stamp
+                    <= timedelta(minutes=105)
+                )
+            )
             for event in board["events"]
         )
     if due:
@@ -364,7 +304,7 @@ def gate(meta, mode):
             print("artifact=" + run, file=output)
 
 
-def candidates(meta):
+def candidates(meta, blocked=None):
     db = sqlite3.connect(":memory:")
     db.execute("PRAGMA foreign_keys=ON")
     if not Path("reports/ledger").is_dir() or sync_ledger(db, Path("reports/ledger")):
@@ -378,6 +318,13 @@ def candidates(meta):
             row = json.loads(line)
             player = row["player"]
             g = player.get("next_game")
+            if (
+                blocked is not None
+                and g
+                and player.get("espn_player_id")
+                and row["availability"] in ("Out", "Doubtful")
+            ):
+                blocked.add(key(row))
             if not g or not g.get("scheduled_at") or not eligible(row, db):
                 continue
             event = g["game_id"]
@@ -482,34 +429,115 @@ def dispatch(event, rows, store=Journal, audience=None):
     return ok
 
 
+def day_rows(meta, day, blocked, refresh=False):
+    groups = candidates(meta, blocked)
+    rows = {}
+    tips = {}
+    for event, group in groups.items():
+        game = group[0]["player"]["next_game"]
+        if game["game_date"] != day:
+            continue
+        tip = verify(game)
+        if tip and tip > now():
+            tips[event] = tip
+            rows.update({key(r): r for r in group if presentable(r)})
+    if refresh and rows:
+        from data.availability import capture, resolve
+
+        data = capture([r["player"]["next_game"] for r in rows.values()])
+        for k, row in list(rows.items()):
+            fresh = resolve(row["player"], data, now())
+            if fresh["status"] in ("Out", "Doubtful"):
+                blocked.add(k)
+                del rows[k]
+            elif fresh["status"] in STATUS and fresh.get("source"):
+                row["availability"] = fresh["status"]
+    return rows, tips
+
+
+def run_day(meta, prepare=False, store=Journal):
+    day = now().astimezone(EAST).date().isoformat()
+    journal = store("day-" + day)
+    if prepare and journal.entries:
+        print("Selección ya registrada", day)
+        return
+    blocked = set(journal.entries.get("blocked", []))
+    rows, tips = day_rows(meta, day, blocked, refresh=not prepare)
+    if not journal.entries:
+        # No late first selection from an incomplete slate.
+        board = request(ESPN + "scoreboard?dates=" + day.replace("-", ""))
+        scheduled = [
+            e
+            for e in board["events"]
+            if e["status"]["type"]["name"]
+            not in ("STATUS_POSTPONED", "STATUS_CANCELLED", "STATUS_CANCELED")
+        ]
+        if not scheduled or any(
+            e["status"]["type"]["state"] != "pre"
+            or parse(e["date"]) <= now()
+            or e["id"] not in meta["fixtures"]
+            for e in scheduled
+        ):
+            raise RuntimeError("Incomplete or started slate")
+        plan = select(rows.values())
+        plan.update(
+            day=day,
+            run=meta["run"],
+            created=now().isoformat(),
+            original=plan["selected"].copy(),
+        )
+        journal.entries = plan
+        journal.save()
+        print(
+            "Jornada", day, len(plan["stars"]), plan["selected"], len(plan["reserves"])
+        )
+    if prepare:
+        return
+    plan = journal.entries
+    if (
+        plan["day"] != day
+        or len(plan["selected"]) > MAXIMUM
+        or len(plan["claimed"]) > MAXIMUM
+    ):
+        raise ValueError("Invalid daily journal")
+    due = {
+        k
+        for k, r in rows.items()
+        if window(now(), tips[r["player"]["next_game"]["game_id"]])
+    }
+    blocked.intersection_update(plan["stars"])
+    old_blocked = plan.get("blocked", [])
+    plan["blocked"] = sorted(blocked)
+    fresh = claim(plan, blocked, due)
+    # Blocked slots must survive the next publication even if the game disappears.
+    if fresh or old_blocked != plan["blocked"]:
+        journal.save()
+    if not fresh:
+        return
+    audience = recipients()
+    ok = True
+    for event in dict.fromkeys(k.split("/")[0] for k in fresh):
+        batch = [rows[k] for k in fresh if k.split("/")[0] == event]
+        try:
+            ok = dispatch(event, batch, store, audience) and ok
+        except Exception:
+            print("::error::Comprobación o registro fallido", event)
+            ok = False
+    if not ok:
+        raise RuntimeError("Entrega incompleta")
+
+
 def main(mode):
     meta = json.loads(META.read_text())
     if mode == "gate":
         gate(meta, os.environ["MODE"])
         return
-    if mode == "audit":
-        groups = candidates(meta)
-        total = 0
-        for event, rows in groups.items():
-            tip = verify(rows[0]["player"]["next_game"])
-            sizes = [
-                len(
-                    parts(
-                        message(
-                            r, now(), parse(r["player"]["next_game"]["scheduled_at"])
-                        )
-                    )
-                )
-                for r in rows
-            ]
-            print(event, len(rows), "señales", sum(sizes), "partes", "ESPN", bool(tip))
-            total += len(rows)
-        print("Candidatos publicados", total)
-        return
+    if mode == "prepare":
+        return run_day(meta, prepare=True)
     if not all(os.environ.get(k) for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")):
         raise RuntimeError("Secretos de Telegram ausentes")
-    audience = recipients()
     if mode == "test":
+        recipients()
         journal = Journal("test-v1")
         if journal.reserve(["PRUEBA"]):
             entry = journal.entries["PRUEBA"]
@@ -526,15 +554,8 @@ def main(mode):
         return
     if mode != "live":
         raise ValueError("Invalid mode")
-    ok = True
-    for event, rows in candidates(meta).items():
-        try:
-            ok = dispatch(event, rows, audience=audience) and ok
-        except Exception:
-            print("::error::Comprobación o registro fallido", event)
-            ok = False
-    if not ok:
-        raise RuntimeError("Entrega incompleta")
+    recipients()  # Validate before consuming slots.
+    run_day(meta)
 
 
 if __name__ == "__main__":

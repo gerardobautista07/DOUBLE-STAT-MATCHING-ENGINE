@@ -6,7 +6,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [audit, test, live]
+        options: [audit, prepare, test, live]
         default: audit
         required: true
         description: Auditoría sin envío, PRUEBA única o ventana de producción
@@ -35,6 +35,7 @@ jobs:
             /data/telegram_radar.py
             /data/prospective.py
             /reports/operation/evidencia.json
+            /reports/notifications/day-*.json
       - id: gate
         run: python3 -m data.telegram_dd gate
       - uses: actions/checkout@v4
@@ -44,7 +45,11 @@ jobs:
           path: capture
           persist-credentials: false
           sparse-checkout-cone-mode: false
-          sparse-checkout: /reports/ledger/
+          sparse-checkout: |
+            /reports/ledger/
+            /data/
+            /engine/
+            /requirements.txt
       - uses: actions/download-artifact@v4
         if: steps.gate.outputs.artifact != ''
         with:
@@ -58,8 +63,17 @@ jobs:
           ln -s "$PWD/capture/reports/ledger" reports/ledger
       - if: env.MODE == 'audit'
         run: python3 -m data.telegram_radar
+      - if: env.MODE == 'prepare'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m data.telegram_dd prepare
+      - if: env.MODE == 'live' && steps.gate.outputs.artifact != ''
+        run: |
+          python3 -m pip install -q -r capture/requirements.txt
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - if: env.MODE == 'test' || (env.MODE == 'live' && steps.gate.outputs.artifact != '')
         env:
+          PYTHONPATH: capture
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_EXTRA_CHAT_IDS: ${{ secrets.TELEGRAM_EXTRA_CHAT_IDS }}

@@ -21,6 +21,7 @@ def row(pid="42", grade="A+", availability="Probable", event="100"):
         team_id="1",
         opponent_id="2",
         team="Visitante",
+        arena="Arena",
         opponent="Local",
         scheduled_at=TIP.isoformat(),
     )
@@ -47,7 +48,14 @@ def row(pid="42", grade="A+", availability="Probable", event="100"):
         grade=grade,
         availability=availability,
         warnings=[],
-        player=dict(full_name="Jugador", espn_player_id=pid, next_game=game),
+        player=dict(
+            full_name="Jugador",
+            espn_player_id=pid,
+            next_game=game,
+            identity_status="VERIFIED",
+            nba_player_id=123,
+        ),
+        rotation=dict(estimate=dict(minutes=20)),
         sports=dict(probability=0.35),
         analysis=dict(ranked_links=[group], milestone_evidence=[hit]),
     )
@@ -68,22 +76,25 @@ class Telegram(unittest.TestCase):
             tg.message(r, STAMP, TIP),
             """🏀 NBA | DOUBLE DOUBLE
 
-🎯 DD SIGNAL — A+
+🎯 DD SIGNAL: A+
+⭐️⭐️
 
 Local vs Visitante
-🕐 15:40 CDMX | Inicio 16:00
+🕣 15:40 CDMX | Inicio 16:00
+🏟️ Arena
 
 👤 Jugador
-📊 DD si juega: 35.00%
+📊 PROBABILIDAD: 35.00% (si juega)
 🩺 Probable
 
-🔢 GEMATRIC MATCH
-• DD · local · 117 → 118
-• DOUBLE DOUBLE (Ordinal) = 118""",
+🔮 GEMATRIC MATCH:
+•117 DD como local → 118;
+DOUBLE DOUBLE = 118 (Ordinal)""",
         )
         for p in (None, -1, 1.1, float("nan"), True):
             r["sports"]["probability"] = p
-            self.assertIn("DD si juega: No disponible", tg.message(r, STAMP, TIP))
+            with self.assertRaises(ValueError):
+                tg.message(r, STAMP, TIP)
 
     def test_math_and_time_do_not_import_low_grade(self):
         r = row()
@@ -107,7 +118,7 @@ Local vs Visitante
         text = tg.connections(a)
         self.assertIn("PRIME_INDEX(647) = 118", text)
         self.assertIn("desde el debut", text)
-        self.assertEqual(text.count("Ordinal"), 1)
+        self.assertEqual(text.count("Ordinal"), 2)
 
     def test_cutoff(self):
         for minutes, expected in [
@@ -160,7 +171,7 @@ Local vs Visitante
     def test_slate_both_teams_no_limit_and_out(self):
         for i in range(120):
             grade = ["S", "A+", "A", "B", "C"][i % 5]
-            state = (*tg.STATES, "Out")[i % 6]
+            state = (*tg.STATES, "Out", "Doubtful")[i % 6]
             r = row(str(i), grade, state)
             g = r["player"]["next_game"]
             if i % 2:
@@ -177,7 +188,8 @@ Local vs Visitante
                 (str(i), "100", g["game_date"], STAMP.isoformat(), json.dumps(payload)),
             )
             self.assertEqual(
-                tg.eligible(r, self.db), grade in ("S", "A+", "A") and state != "Out"
+                tg.eligible(r, self.db),
+                grade in ("S", "A+", "A") and state in tg.STATES,
             )
         self.db.execute(
             "insert into dd_schedule values('100',1,'2027-01-01',NULL,'2027-01-02','RESCHEDULED',NULL,'ESPN',?)",
@@ -198,7 +210,7 @@ Local vs Visitante
         rows[-2]["sports"]["probability"] = 0.6
         self.assertEqual(
             [r["player"]["espn_player_id"] for r in sorted(rows, key=tg.priority)],
-            ["3", "2", "4", "1", "5"],
+            ["3", "5", "2", "4", "1"],
         )
 
     def test_reservation_race_restart_and_simultaneous_games(self):
@@ -420,3 +432,188 @@ class PrivateRecipients(unittest.TestCase):
         ) as deliver, patch("builtins.print"):
             tg.main("test")
             deliver.assert_not_called()
+
+
+class DailyRadar(unittest.TestCase):
+    def test_all_nine_boundaries(self):
+        from data.telegram_radar import stars
+
+        for grade, base in (("A", 1), ("A+", 2), ("S", 3)):
+            for p, extra in ((0.39999999, 0), (0.4, 1), (0.69999999, 1), (0.7, 2)):
+                r = row(grade=grade)
+                r["sports"]["probability"] = p
+                self.assertEqual(stars(r), base + extra)
+                self.assertIn("⭐️" * (base + extra) + "\n", tg.message(r, STAMP, TIP))
+
+    def test_missing_inputs_and_ties(self):
+        for minutes in (None, 0, -1, float("nan")):
+            r = row()
+            r["rotation"]["estimate"]["minutes"] = minutes
+            self.assertFalse(tg.qualifies(r))
+        r = row()
+        r["player"]["identity_status"] = "ESPN_ONLY"
+        self.assertFalse(tg.qualifies(r))
+        self.assertEqual(
+            tg.select([row("10"), row("2")])["selected"], ["100/2", "100/10"]
+        )
+
+    def test_global_cap_floor_and_no_padding(self):
+        for strong, weak, total in [
+            (1, 1, 2),
+            (2, 14, 7),
+            (10, 3, 10),
+            (20, 3, 14),
+            (0, 17, 7),
+        ]:
+            rows = [
+                row(str(i), "A+" if i < strong else "A", event=str(100 + i % 4))
+                for i in range(strong + weak)
+            ]
+            plan = tg.select(rows + [row("98", "C"), row("99", "B")])
+            self.assertEqual(len(plan["selected"]), total)
+            self.assertEqual(
+                sum(plan["stars"][k] == 1 for k in plan["selected"]),
+                max(0, total - strong),
+            )
+
+    def test_replace_only_due_never_reuse_after_restart(self):
+        plan = tg.select([row(str(i)) for i in range(18)])
+        blocked = {"100/0"}
+        self.assertFalse(tg.claim(plan, blocked, set()))
+        self.assertEqual(tg.claim(plan, blocked, {"100/15"}), ["100/15"])
+        restored = json.loads(json.dumps(plan))
+        self.assertEqual(
+            len(tg.claim(restored, blocked | {"100/15"}, set(plan["stars"]))), 13
+        )
+        self.assertFalse(tg.claim(restored, blocked, set(plan["stars"])))
+        self.assertEqual(len(set(restored["claimed"])), 14)
+
+    def test_real_preview_as_golden_text(self):
+        from pathlib import Path
+        import textwrap
+
+        preview = Path(".github/workflows/telegram-preview-2027-01-02.yml").read_text()
+        expected = textwrap.dedent(
+            "\n          " + preview.split('text = """')[1].split("🧪")[0]
+        ).strip()
+        r = row(availability="Unknown")
+        r["sports"]["probability"] = 0.30383187532424927
+        r["player"]["full_name"] = "Deni Avdija"
+        r["player"]["next_game"].update(
+            team="Boston Celtics",
+            opponent="Portland Trail Blazers",
+            arena="Moda Center",
+            game_date="2027-01-02",
+        )
+        a = r["analysis"]
+        first = a["milestone_evidence"][0]
+        first.update(
+            current=45,
+            milestone=46,
+            value=46,
+            cipher="Reduction",
+            scope={"label": "Regular Season / conferencia rival"},
+        )
+        a["ranked_links"][0]["value"] = 46
+        other = dict(
+            first,
+            current=47,
+            milestone=48,
+            value=48,
+            expression_role="opponent",
+            expression="Boston Celtics",
+            scope={"label": "total / equipo"},
+        )
+        a["milestone_evidence"].append(other)
+        a["temporal_evidence"] = [
+            dict(
+                other,
+                temporal_role="since_last_dd",
+                operation="weeks",
+                input_value=48,
+                scope={"label": "Regular Season / mes"},
+            )
+        ]
+        a["ranked_links"].append(
+            dict(grade="A", value=48, references=[["milestone", 1], ["date", 0]])
+        )
+        tip = tg.parse("2027-01-03T03:00Z")
+        self.assertEqual(tg.message(r, tip - timedelta(minutes=20), tip), expected)
+
+    def test_cap_and_broken_evidence(self):
+        a = row()["analysis"]
+        ref = a["milestone_evidence"][0]
+        for i in range(1, 10):
+            a["milestone_evidence"].append(
+                dict(
+                    ref,
+                    current=117 + i,
+                    milestone=118 + i,
+                    value=118 + i,
+                    expression_role="team",
+                    expression=str(i),
+                )
+            )
+            a["ranked_links"].append(
+                dict(grade="A", value=118 + i, references=[["milestone", i]])
+            )
+        self.assertEqual(tg.connections(a).count("•"), 5)
+        ref["value"] = 999
+        with self.assertRaises(ValueError):
+            tg.connections(a)
+
+    def test_day_journal_restart_partial_and_substitute(self):
+        from copy import deepcopy
+        from types import SimpleNamespace
+        from data.telegram_radar import key
+
+        rows = [row(str(i)) for i in range(16)]
+        stored = tg.select(rows)
+        stored.update(day="2027-01-01")
+
+        def store(event):
+            self.assertEqual(event, "day-2027-01-01")
+            obj = SimpleNamespace(entries=deepcopy(stored))
+            obj.save = lambda: stored.update(deepcopy(obj.entries))
+            return obj
+
+        def capture(meta, day, blocked, refresh):
+            self.assertTrue(refresh)
+            blocked.add(key(rows[0]))
+            return {key(r): r for r in rows[1:]}, {"100": TIP}
+
+        def fail(event, batch, store, audience):
+            self.assertEqual(len(stored["claimed"]), 14)
+            self.assertNotIn(key(rows[0]), stored["claimed"])
+            self.assertIn(key(rows[14]), stored["claimed"])
+            return False
+
+        with patch.object(tg, "now", return_value=STAMP), patch.object(
+            tg, "day_rows", side_effect=capture
+        ), patch.object(
+            tg, "recipients", return_value={"a": "1", "b": "2"}
+        ), patch.object(
+            tg, "dispatch", side_effect=fail
+        ) as send:
+            with self.assertRaises(RuntimeError):
+                tg.run_day({}, store=store)
+            tg.run_day({}, store=store)
+            send.assert_called_once()
+
+    def test_fresh_availability_blocks_and_does_not_change_ledger(self):
+        for status in ("Out", "Doubtful"):
+            r = row()
+            blocked = set()
+            with patch.object(
+                tg, "candidates", return_value={"100": [r]}
+            ), patch.object(tg, "verify", return_value=TIP), patch.object(
+                tg, "now", return_value=STAMP
+            ), patch(
+                "data.availability.capture", return_value={}
+            ), patch(
+                "data.availability.resolve", return_value={"status": status}
+            ):
+                available, _ = tg.day_rows({}, "2027-01-01", blocked, refresh=True)
+            self.assertFalse(available)
+            self.assertEqual(blocked, {"100/42"})
+            self.assertEqual(r["sports"]["probability"], 0.35)
