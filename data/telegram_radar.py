@@ -127,6 +127,7 @@ def scope_text(row, game):
         "temporada": "esta temporada",
         "rival": "contra el rival",
         "equipo": "con su equipo",
+        "división rival": "contra la división rival",
         "conferencia rival": "contra la conferencia rival",
         "conferencia": "contra la conferencia rival",
         "mes": (
@@ -141,6 +142,10 @@ def scope_text(row, game):
         "arena": "en este recinto",
         **{k: "en " + v for k, v in DAYS.items()},
     }
+    if label.startswith("temporada") and end == " en temporada regular":
+        end = ""
+    if row.get("temporal_role") and label == "mes" and end == " en temporada regular":
+        end = ""
     return " ".join(words.get(x, x) for x in label.split(" y ")) + end
 
 
@@ -293,25 +298,26 @@ def connections(analysis, game=None):
                 fact += " · " + " → ".join(steps)
             match = f'{r["expression"].upper()} = {value} ({r["cipher"]})'
             choices.append((rank, len(path), kind, fact, match, value))
+    # Keep a single strongest correspondence per fact. A repeated value
+    # can reinforce a milestone through a different domain (game or date).
     facts = {}
-    count = 0
-    supported = set()
+    used = set()
     for rank, _, kind, fact, match, value in sorted(choices, key=lambda c: c[:3]):
-        if rank == 6 and value not in supported:
+        if rank == 6 or (kind, value) in used or fact in facts:
             continue
-        if count == 6:
+        facts[fact] = (kind, match)
+        used.add((kind, value))
+        if len(facts) == 5:
             break
-        if fact not in facts:
-            if len(facts) == 5:
-                continue
-            facts[fact] = (kind, [])
-        if match not in facts[fact][1]:
-            facts[fact][1].append(match)
-            supported.add(value)
-            count += 1
     return "\n\n".join(
-        "•" + f + ";\n" + "\n".join(matches)
-        for f, (kind, matches) in sorted(facts.items(), key=lambda pair: pair[1][0])
+        "•" + f + ";\n" + match
+        for f, (kind, match) in sorted(facts.items(), key=lambda pair: pair[1][0])
+    )
+
+
+def presentable(row):
+    return qualifies(row) and bool(
+        connections(row["analysis"], row["player"]["next_game"])
     )
 
 
@@ -365,7 +371,18 @@ def simulate():
         tip = tg.verify(game)
         if tip and tip > tg.now():
             rows.update({key(r): r for r in group})
-    plan = select(rows.values())
+    for r in rows.values():
+        if qualifies(r) and not presentable(r):
+            print(
+                "Sin ancla",
+                key(r),
+                [
+                    g["roles"]
+                    for g in r["analysis"]["ranked_links"]
+                    if g["grade"] in RANK
+                ],
+            )
+    plan = select(r for r in rows.values() if presentable(r))
     print(
         "Corte",
         day,
