@@ -1,10 +1,10 @@
 {
-  "snapshot": "2027-01-01",
+  "snapshot": "2027-01-02",
   "teams": 30,
-  "players": 528,
-  "player_games": 162796,
-  "sports_game_stats": 162769,
+  "players": 526,
+  "player_games": 162930,
+  "sports_game_stats": 162903,
   "frozen_dd": 1020,
-  "sha256": "727936f9a75f2a22d350b3ced043b6220878a9afecd800da55b876c36a95ce58",
-  "bytes": 67657728
+  "sha256": "a90165834257f5dda35d9043f89865d09ff8daf88fb2a8206ad453175adb31d8",
+  "bytes": 73768960
 }
