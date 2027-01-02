@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
-    if: github.run_attempt == 1 && github.event.head_commit.message == 'Telegram: prueba autorizada de formato DD 2027-01-02'
+    if: github.run_attempt == 1 && github.event.head_commit.message == 'Telegram prueba unica autorizada DD 2027-01-02'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
